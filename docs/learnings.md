@@ -32,6 +32,8 @@ The M5 session (Claude Code orchestrator) took these steps:
 - **The workstation differs from the spec.** WSL is Ubuntu 22.04 on NAT networking, and port 5432 is already taken. The project database is reached through `scripts/wsl-loopback.py` on ports 15432 (Postgres) and 11434 (Ollama), and that bridge must be running.
 - **Keep runtime state on the Linux filesystem.** Running the venv, data and gitleaks from `/mnt/e` caused cold-start timeouts and slow imports.
 - **Watch shell quoting across Windows and WSL.** PowerShell expands `$(...)` inside double quotes, and Git Bash rewrites `/mnt/...` paths unless `MSYS_NO_PATHCONV=1` is set. Put multi-step WSL commands in a script file.
+- **Quote paths; the spec's filename contains spaces.** An unquoted `$files` in a cleanup command word-split the paths and left 212 tracked files deleted from the working copy. Restoring them from the just-pushed commit lost nothing. Use `git ls-files -z | xargs -0`, and verify a problem exists before running any destructive fix.
+- **Git Bash `grep` gives false CRLF positives.** A pattern of a lone carriage return (`$'\r'`) matched every file. Check line endings by bytes, for example with Python: `b'\r\n' in data`.
 - **Pin line endings.** Windows git has `core.autocrlf=true`, which would break the WSL shell scripts and golden fixtures. `.gitattributes` pins LF.
 - **When the model is slow, check for stale processes first.** In M4 a stuck worker held 3 GB of RAM and starved Ollama; the network bridge was not at fault.
 - **Credentials expire.** The GitHub CLI login lapsed once; check `gh auth status` before planning a push.
