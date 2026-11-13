@@ -15,3 +15,10 @@ repos:
     license_evidence: src/app/owners/owner.service.ts header; repository has no root LICENSE file
     include: ["src/app/*.service.ts", "src/environments/environment*.ts"]
     notes: Bounded source-service/config corpus for impact validation; component/template behavior uses authored fixtures. Clone is never built or executed.
+  - name: kb-corpus
+    url: local checkout of this project (register with kb repo add --local)
+    branch: main
+    groups: [public]
+    license: fictional fixtures authored for this project
+    include: ["corpus/vendor/*", "corpus/registry/*", "corpus/adapters/*"]
+    notes: acme-pay v2/v3 API specs, v2 error-code PDF, integration registry pinning v2, adapter.

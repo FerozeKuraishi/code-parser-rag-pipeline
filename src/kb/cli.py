@@ -79,14 +79,15 @@ def repo_add(
     name: str = typer.Option(..., "--name"),
     branch: str = "main",
     groups: str = "public",
+    local: bool = typer.Option(False, "--local", help="URL is an absolute local repo path."),
     config: Path = Path("config/kb.yaml"),
 ):
-    """Clone and register a public HTTPS repository."""
+    """Clone and register a public HTTPS repository, or a local one with --local."""
     from kb.ingest import register_repo
 
     cfg = _settings(config)
     try:
-        register_repo(cfg, url, name, branch, groups.split(","))
+        register_repo(cfg, url, name, branch, groups.split(","), local=local)
     except Exception:
         typer.echo(
             "Repository registration failed; check the public URL, branch and database.", err=True
@@ -328,6 +329,48 @@ def impact(
     else:
         for hit in hits:
             typer.echo(f"{hit.depth}: {hit.nkey} [{hit.rel or 'start'}]\n   {hit.citation}")
+
+
+@app.command("context-pack")
+def context_pack_command(
+    domain: str = typer.Option(..., "--domain"),
+    restale: bool = typer.Option(False, "--restale", help="List stale items with code diffs."),
+    context_repo: str = typer.Option("kb-context", "--context-repo"),
+    json_output: bool = typer.Option(False, "--json"),
+    config: Path = Path("config/kb.yaml"),
+):
+    """Draft a domain's business rules onto a kb-context branch (merge to verify them)."""
+    from kb import context_pack as pack
+
+    cfg = _settings(config)
+    try:
+        if restale:
+            report = pack.restale(cfg, domain, context_repo=context_repo)
+        else:
+            result = pack.context_pack(cfg, domain, context_repo=context_repo)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
+    except Exception:
+        typer.echo("Context pack failed; check the context repo, database and model.", err=True)
+        raise typer.Exit(1) from None
+    if restale:
+        if json_output:
+            typer.echo(json.dumps(report))
+        for row in [] if json_output else report:
+            typer.echo(f"{row['item']} ({row['path']}) cites {row['cited']}:")
+            typer.echo(row["diff"] or "   (no diff available for this citation)")
+        return
+    payload = {key: getattr(result, key) for key in ("branch", "rules", "open_questions")}
+    if json_output:
+        typer.echo(json.dumps({**payload, "diff_command": result.diff_command}))
+    else:
+        typer.echo(
+            f"Drafted {result.rules} rules and {result.open_questions} open questions on "
+            f"{result.branch}.\nReview with: {result.diff_command}\n"
+            "Merge the branch into main to verify the rules, then run kb sync --repo "
+            f"{context_repo}."
+        )
 
 
 @app.command("serve-mcp")

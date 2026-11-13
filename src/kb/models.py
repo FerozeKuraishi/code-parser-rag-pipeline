@@ -30,6 +30,11 @@ class Chunk(BaseModel):
     generator_model: str | None = None
     prompt_version: str | None = None
     generated_at: datetime | None = None
+    status: str | None = None  # layer 4: verified|stale, derived from citation hashes
+    domain: str | None = None  # business domain of layer 3-4 context items
+    vendor_id: str | None = None  # vendor docs and integration registry entries
+    reviewed_by: str | None = None  # layer 4: author of the merge that verified it
+    reviewed_at: datetime | None = None
 
     @property
     def citation(self) -> str:

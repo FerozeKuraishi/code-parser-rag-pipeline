@@ -1,0 +1,3 @@
+{"src_key": "integration:acme-pay", "rel": "uses_version", "dst_key": "vendor:acme-pay:v2", "repo": "corpus", "path": "corpus/registry/acme-pay.yaml"}
+{"src_key": "integration:acme-pay", "rel": "integrates_with", "dst_key": "java:com.example.payments.AcmePayAdapter", "repo": "corpus", "path": "corpus/registry/acme-pay.yaml"}
+{"src_key": "integration:acme-pay", "rel": "network_path", "dst_key": "net:payments-service -> egress-proxy -> api.acme-pay.example:443", "repo": "corpus", "path": "corpus/registry/acme-pay.yaml"}

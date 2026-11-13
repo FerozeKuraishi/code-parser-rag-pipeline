@@ -1,0 +1,9 @@
+# Integration registry entry: which vendor API version our adapter is pinned to.
+integration: acme-pay
+title: Acme Pay card payments
+owner: payments-team
+version: v2
+adapter: java:com.example.payments.AcmePayAdapter
+network_path:
+  - payments-service -> egress-proxy -> api.acme-pay.example:443
+notes: Pinned to v2 charges until the v3 payment-intent migration is approved.

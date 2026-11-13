@@ -9,7 +9,7 @@ from kb.embed.vectors import normalize_embeddings
 from kb.models import SearchHit
 from kb.retrieve.keywords import keyword_query
 from kb.retrieve.results import render_hits
-from kb.retrieve.vector import search_vector, validate_source_types
+from kb.retrieve.vector import PINNED_VENDOR, search_vector, validate_source_types
 
 
 def _search_candidates(
@@ -61,7 +61,8 @@ def _search_candidates(
         conn.execute("SET LOCAL hnsw.iterative_scan = relaxed_order")
         conn.execute("SET LOCAL hnsw.ef_search = 100")
         rows = conn.execute(
-            sql.SQL("""
+            sql.SQL(
+                """
             WITH query AS (
                 SELECT CASE WHEN %(keywords)s='' THEN NULL::tsquery
                     ELSE to_tsquery('simple',%(keywords)s) END AS q
@@ -73,6 +74,9 @@ def _search_candidates(
                     AND (%(summaries)s OR c.layer<>2)
                     AND (%(repo)s::text IS NULL OR c.repo=%(repo)s)
                     AND (%(types)s::text[] IS NULL OR c.source_type=ANY(%(types)s))
+            """
+                + PINNED_VENDOR
+                + """
                 ORDER BY e.embedding <=> %(vector)s::halfvec(1024) LIMIT %(kv)s
             ), v AS (
                 SELECT chunk_id,row_number() OVER (ORDER BY distance,chunk_id) AS r
@@ -93,6 +97,9 @@ def _search_candidates(
                 WHERE c.is_current AND (%(repo)s::text IS NULL OR c.repo=%(repo)s)
                     AND (%(summaries)s OR c.layer<>2)
                     AND (%(types)s::text[] IS NULL OR c.source_type=ANY(%(types)s))
+            """
+                + PINNED_VENDOR
+                + """
             ), keyword_candidates AS (
                 SELECT chunk_id,symbol_rank,text_rank FROM lexical
                 WHERE matches OR symbol_rank>0
@@ -129,7 +136,8 @@ def _search_candidates(
                 ORDER BY generated_at DESC NULLS LAST,chunk_id LIMIT 1
             ) s ON true
             ORDER BY b.score DESC,c.chunk_id LIMIT %(k)s
-        """).format(model=sql.Literal(model)),
+        """
+            ).format(model=sql.Literal(model)),
             {
                 "keywords": keywords,
                 "summaries": config.search.include_summaries,

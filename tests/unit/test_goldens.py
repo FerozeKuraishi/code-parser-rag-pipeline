@@ -13,7 +13,9 @@ import pytest
 from kb.parse.ddl import DDLChunker
 from kb.parse.event import EventChunker
 from kb.parse.markdown import MarkdownChunker
+from kb.parse.pdf import pdf_to_markdown
 from kb.parse.typescript import TypeScriptChunker
+from kb.parse.vendor import RegistryChunker, VendorChunker
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 
@@ -31,8 +33,30 @@ def typescript():
     return chunker.parse("demo", path, read("typescript/pet.service.ts"), "sha")
 
 
+def vendor():
+    corpus = FIXTURES.parents[1] / "corpus"
+    pdf = pdf_to_markdown((corpus / "vendor/acme-pay/v2/error-codes.pdf").read_bytes())
+    parts = [
+        VendorChunker().parse("corpus", "corpus/vendor/acme-pay/v2/error-codes.pdf", pdf, "sha"),
+        VendorChunker().parse(
+            "corpus",
+            "corpus/vendor/acme-pay/v2/openapi.yaml",
+            (corpus / "vendor/acme-pay/v2/openapi.yaml").read_text(encoding="utf-8"),
+            "sha",
+        ),
+        RegistryChunker().parse(
+            "corpus",
+            "corpus/registry/acme-pay.yaml",
+            (corpus / "registry/acme-pay.yaml").read_text(encoding="utf-8"),
+            "sha",
+        ),
+    ]
+    return [c for chunks, _ in parts for c in chunks], [e for _, edges in parts for e in edges]
+
+
 CASES = {
     "typescript": typescript,
+    "vendor": vendor,
     "sql": lambda: DDLChunker().parse("demo", "db/schema.sql", read("sql/schema.sql"), "sha"),
     "docs": lambda: MarkdownChunker().parse("demo", "docs/guide.md", read("docs/guide.md"), "sha"),
     "event": lambda: EventChunker().parse(

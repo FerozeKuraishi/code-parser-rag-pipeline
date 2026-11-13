@@ -252,11 +252,21 @@ def get_vendor_integration(config, vendor, *, groups):
             (key,),
         ).fetchall()
         linked = {}
-        for rel, target in conn.execute(
-            "SELECT rel,dst_key FROM kb_edge WHERE src_key=%s ORDER BY rel,dst_key", (key,)
-        ).fetchall():
+        # kb_edge has no ACL: only a caller who can see the registry entry gets its links.
+        for rel, target in (
+            conn.execute(
+                "SELECT rel,dst_key FROM kb_edge WHERE src_key=%s ORDER BY rel,dst_key", (key,)
+            ).fetchall()
+            if registry
+            else []
+        ):
             linked.setdefault(rel, set()).add(target)
-        versions = sorted(v.removeprefix("version:") for v in linked.get("uses_version", ()))
+        # uses_version targets the pinned doc set, vendor:<vendor>:<version>.
+        versions = sorted(
+            target.split(":")[2]
+            for target in linked.get("uses_version", ())
+            if target.startswith(f"vendor:{vendor}:") and target.count(":") == 2
+        )
         docs = conn.execute(
             f"SELECT {COLUMNS} FROM kb_chunk WHERE is_current AND source_type='vendor' "
             "AND vendor_id=%s AND (cardinality(%s::text[])=0 OR split_part(nkey,':',3)=ANY(%s)) "

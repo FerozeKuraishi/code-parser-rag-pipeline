@@ -11,6 +11,7 @@ from kb.models import Edge
 from kb.parse.api_links import extract_api_links
 from kb.parse.common import excluded
 from kb.parse.config import ConfigChunker
+from kb.parse.context import ContextChunker
 from kb.parse.ddl import DDLChunker
 from kb.parse.event import EventChunker
 from kb.parse.hcl import TerraformChunker
@@ -18,8 +19,10 @@ from kb.parse.java import JavaChunker
 from kb.parse.java_links import extract_edges
 from kb.parse.markdown import MarkdownChunker
 from kb.parse.openapi import OpenAPIChunker
+from kb.parse.pdf import pdf_to_markdown
 from kb.parse.plsql import PLSQLChunker
 from kb.parse.typescript import TypeScriptChunker
+from kb.parse.vendor import RegistryChunker, VendorChunker, vendor_parts
 
 CHUNKERS = (
     JavaChunker,
@@ -31,6 +34,9 @@ CHUNKERS = (
     ConfigChunker,
     MarkdownChunker,
     EventChunker,
+    VendorChunker,
+    RegistryChunker,
+    ContextChunker,
 )
 EXTENSIONS = {
     ".java",
@@ -52,6 +58,7 @@ EXTENSIONS = {
     ".md",
     ".markdown",
     ".properties",
+    ".pdf",
 }
 
 
@@ -88,6 +95,13 @@ def snapshot_documents(snapshot, *, include=None):
         if not file.is_file() or file.suffix.lower() not in EXTENSIONS or excluded(path):
             continue
         raw = file.read_bytes()
+        if file.suffix.lower() == ".pdf":
+            # Only vendor documentation PDFs are parsed; other PDFs are ignored.
+            if len(raw) > 2_000_000:
+                raise ValueError("Supported source file exceeds the parser input limit")
+            if vendor_parts(path) is not None:
+                documents[path] = pdf_to_markdown(raw)
+            continue
         if b"\x00" in raw:
             continue
         if len(raw) > 2_000_000:
@@ -127,7 +141,7 @@ class ParserRegistry:
             extra = {}
             if cls is TypeScriptChunker:
                 extra["related_files"] = self.documents
-            elif cls is OpenAPIChunker:
+            elif cls in (OpenAPIChunker, VendorChunker):
                 extra["documents"] = self.documents
             self.parsers[cls] = cls(self.settings, **self.options, **extra)
         return self.parsers[cls]
@@ -136,7 +150,10 @@ class ParserRegistry:
         if excluded(path, text):
             return [], [], False
         suffix = PurePosixPath(path).suffix.lower()
-        if suffix == ".java":
+        vendor_doc = suffix in {".yaml", ".yml", ".json", ".pdf", ".md", ".markdown"}
+        if vendor_doc and vendor_parts(path) is not None:
+            cls = VendorChunker
+        elif suffix == ".java":
             cls = JavaChunker
         elif suffix in {".ts", ".tsx", ".html"}:
             cls = TypeScriptChunker
@@ -154,6 +171,8 @@ class ParserRegistry:
                 )
                 else DDLChunker
             )
+        elif suffix == ".md" and ContextChunker().matches(path):
+            cls = ContextChunker
         elif suffix in {".md", ".markdown"}:
             cls = MarkdownChunker
         elif suffix == ".avsc" or path.lower().endswith(".schema.json"):
@@ -170,6 +189,12 @@ class ParserRegistry:
                 return [], [], False
             if isinstance(document, dict) and ("openapi" in document or "swagger" in document):
                 cls = OpenAPIChunker
+            elif (
+                isinstance(document, dict)
+                and "integration" in document
+                and "/registry/" in "/" + path
+            ):
+                cls = RegistryChunker
             elif suffix == ".json":
                 return [], [], False
             elif PurePosixPath(path).name in {

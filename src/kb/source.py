@@ -32,12 +32,26 @@ def validate_url(url: str):
         raise ValueError("Use a public HTTPS Git URL without credentials")
 
 
+def validate_local(path: str):
+    """A local repository is an absolute path to an existing Git working tree or bare repo."""
+    candidate = Path(path)
+    if (
+        not candidate.is_absolute()
+        or any(c in path for c in ("\x00", "\n", "\r"))
+        or ".." in candidate.parts
+        or not candidate.is_dir()
+        or not ((candidate / ".git").exists() or (candidate / "HEAD").is_file())
+    ):
+        raise ValueError("Use an absolute path to an existing local Git repository")
+
+
 class SourceRepo(Protocol):
     def head(self, branch: str) -> str: ...
     def snapshot(self, sha: str, target: Path) -> None: ...
     def files(self, sha: str) -> dict[str, str]: ...
     def is_ancestor(self, base: str, head: str) -> bool: ...
     def diff_paths(self, base: str, head: str) -> set[str]: ...
+    def last_change(self, sha: str, path: str) -> tuple[str, str]: ...
 
 
 class GitSourceRepo:
@@ -57,8 +71,8 @@ class GitSourceRepo:
         except (OSError, subprocess.SubprocessError):
             raise SourceError("Git operation failed; check repository access and branch") from None
 
-    def clone_public(self, url: str, branch: str):
-        validate_url(url)
+    def clone_public(self, url: str, branch: str, *, local: bool = False):
+        validate_local(url) if local else validate_url(url)
         if branch.startswith("-"):
             raise ValueError("Invalid branch")
         if self.clone.exists():
@@ -86,7 +100,17 @@ class GitSourceRepo:
                 env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_LFS_SKIP_SMUDGE": "1"},
             )
         except (OSError, subprocess.SubprocessError):
-            raise SourceError("Public clone failed; check HTTPS URL and branch") from None
+            raise SourceError("Clone failed; check the repository location and branch") from None
+
+    def last_change(self, sha: str, path: str) -> tuple[str, str]:
+        """(author, ISO time) of the first-parent commit that last changed path: the merge."""
+        if not re.fullmatch(r"[0-9a-f]{40}", sha) or path.startswith("-"):
+            raise ValueError("Invalid commit or path")
+        out = self._git("log", "--first-parent", "-1", "--format=%an%x00%aI", sha, "--", path)
+        author, _, when = out.decode().strip().partition("\x00")
+        if not author or not when:
+            raise SourceError("No commit found for a context item")
+        return author, when
 
     def head(self, branch: str) -> str:
         self._git("check-ref-format", f"refs/heads/{branch}")

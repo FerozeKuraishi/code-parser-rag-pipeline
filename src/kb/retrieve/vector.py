@@ -14,6 +14,21 @@ SOURCE_TYPES = frozenset(
 )
 
 
+# Vendor docs answer questions only for the version the integration registry pins
+# (`integration:<vendor> -uses_version-> vendor:<vendor>:<version>`); unpinned vendors pass.
+PINNED_VENDOR = """
+                    AND (c.source_type<>'vendor' OR c.vendor_id IS NULL
+                        OR c.nkey LIKE 'integration:%%'
+                        OR NOT EXISTS (SELECT FROM kb_edge pin
+                            WHERE pin.src_key='integration:'||c.vendor_id
+                            AND pin.rel='uses_version')
+                        OR EXISTS (SELECT FROM kb_edge pin
+                            WHERE pin.src_key='integration:'||c.vendor_id
+                            AND pin.rel='uses_version'
+                            AND pin.dst_key='vendor:'||c.vendor_id||':'||split_part(c.nkey,':',3)))
+"""
+
+
 def validate_source_types(source_types):
     """None means all types; otherwise a nonempty sorted list of known types."""
     if source_types is None:
@@ -60,7 +75,8 @@ def search_vector(
         conn.execute("SET LOCAL hnsw.iterative_scan = relaxed_order")
         conn.execute("SET LOCAL hnsw.ef_search = 100")
         results = conn.execute(
-            sql.SQL("""
+            sql.SQL(
+                """
             WITH candidates AS (
                 SELECT c.chunk_id,COALESCE(p.chunk_id,c.chunk_id) AS source_id,
                     e.embedding <=> %(vector)s::halfvec(1024) AS distance
@@ -72,6 +88,9 @@ def search_vector(
                     AND e.content_hash=c.content_hash
                     AND (%(repo)s::text IS NULL OR c.repo=%(repo)s)
                     AND (%(types)s::text[] IS NULL OR c.source_type=ANY(%(types)s))
+            """
+                + PINNED_VENDOR
+                + """
                 ORDER BY e.embedding <=> %(vector)s::halfvec(1024) LIMIT %(candidates)s
             ), best AS (
                 -- One result per artifact: split parts share repo/path/nkey; keep the best part.
@@ -88,7 +107,8 @@ def search_vector(
                 ORDER BY generated_at DESC NULLS LAST,chunk_id LIMIT 1
             ) s ON true
             ORDER BY b.distance,c.chunk_id LIMIT %(k)s
-        """).format(model=sql.Literal(model)),
+        """
+            ).format(model=sql.Literal(model)),
             {
                 "vector": str(vector),
                 "repo": repo,

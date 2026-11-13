@@ -31,6 +31,11 @@ CHUNK_COLUMNS = (
     "generator_model",
     "prompt_version",
     "generated_at",
+    "status",
+    "domain",
+    "vendor_id",
+    "reviewed_by",
+    "reviewed_at",
 )
 EMBED_COLUMNS = ("chunk_id", "embed_model", "content_hash", "acl_groups", "embedding")
 
@@ -48,6 +53,7 @@ def publish(
     changed_paths: set[str] | None = None,
     edges=None,
     chunker_version: int = 1,
+    citations=None,
 ) -> int:
     if len({chunk.chunk_id for chunk in chunks}) != len(chunks):
         raise ValueError("Duplicate chunk identities")
@@ -153,6 +159,19 @@ def publish(
                     """INSERT INTO kb_edge (src_key,rel,dst_key,repo,path)
                     VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
                     [(e.src_key, e.rel, e.dst_key, e.repo, e.path) for e in edges],
+                )
+        if citations is not None:
+            # A context repo's citations are rebuilt with its items, atomically.
+            conn.execute(
+                "DELETE FROM kb_citation WHERE item_id IN "
+                "(SELECT chunk_id FROM kb_chunk WHERE repo=%s)",
+                (repo,),
+            )
+            with conn.cursor() as cursor:
+                cursor.executemany(
+                    "INSERT INTO kb_citation (item_id,nkey,cited_commit,cited_hash) "
+                    "VALUES (%s,%s,%s,%s)",
+                    citations,
                 )
         mark_stale(conn, before, current_hashes(conn, repo))
         index = "kb_emb_" + hashlib.sha256(model.encode()).hexdigest()[:16]

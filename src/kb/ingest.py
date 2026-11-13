@@ -2,6 +2,7 @@
 
 import shutil
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 import psycopg
@@ -9,6 +10,7 @@ from filelock import FileLock
 from psycopg import sql
 from psycopg.rows import dict_row
 
+from kb.citations import context_citations
 from kb.config import Config
 from kb.embed.cache import prepare_vectors
 from kb.enrich.summarize import enrich
@@ -23,19 +25,21 @@ from kb.parse.registry import (
 )
 from kb.policy import publication_key, publication_matches, source_policy
 from kb.scan import ScanError, scan_snapshot, verify_scanned
-from kb.source import GitSourceRepo, validate_name, validate_url
+from kb.source import GitSourceRepo, validate_local, validate_name, validate_url
 from kb.store.fs import FSObjectStore
 
 
-def register_repo(config: Config, url: str, name: str, branch: str, groups: list[str]):
+def register_repo(
+    config: Config, url: str, name: str, branch: str, groups: list[str], *, local=False
+):
     validate_name(name)
-    validate_url(url)
+    validate_local(url) if local else validate_url(url)
     if not groups or any(not group.strip() or "," in group for group in groups):
         raise ValueError("Repository needs nonempty ACL groups")
     if config.store.kind != "fs":
         raise ValueError("M1 implements the local filesystem store only")
     store = FSObjectStore(config.store.root)
-    GitSourceRepo(store.path(f"repos/{name}")).clone_public(url, branch)
+    GitSourceRepo(store.path(f"repos/{name}")).clone_public(url, branch, local=local)
     with psycopg.connect(config.db_url, connect_timeout=20) as conn:
         existing = conn.execute(
             "SELECT url, branch, acl_groups FROM kb_repo WHERE repo=%s", (name,)
@@ -52,6 +56,27 @@ def register_repo(config: Config, url: str, name: str, branch: str, groups: list
 def repo_names(config: Config) -> list[str]:
     with psycopg.connect(config.db_url, connect_timeout=20) as conn:
         return [row[0] for row in conn.execute("SELECT repo FROM kb_repo ORDER BY repo")]
+
+
+def _context_items(config, store, source, sha, chunks):
+    """Layer 4 items: reviewer from the commit that merged each file, status from citations."""
+    with psycopg.connect(config.db_url, connect_timeout=20) as conn:
+        citations, status = context_citations(conn, store, chunks)
+    reviewed, updated = {}, []
+    for chunk in chunks:
+        if chunk.layer == 4:
+            if chunk.path not in reviewed:
+                reviewed[chunk.path] = source.last_change(sha, chunk.path)
+            author, when = reviewed[chunk.path]
+            chunk = chunk.model_copy(
+                update={
+                    "status": status[chunk.chunk_id],
+                    "reviewed_by": author,
+                    "reviewed_at": datetime.fromisoformat(when),
+                }
+            )
+        updated.append(chunk)
+    return updated, citations
 
 
 def ingest_repo(
@@ -217,6 +242,9 @@ def ingest_repo(
                     )
                 )
         chunks = enrich(config, chunks, store, generator=generator, progress=progress)
+        citations = None
+        if any(chunk.layer == 4 for chunk in chunks):
+            chunks, citations = _context_items(config, store, source, sha, chunks)
         prefix = f"chunks/{repo}/{sha}"
         store.write_jsonl(
             f"{prefix}/chunks.jsonl", (chunk.model_dump(mode="json") for chunk in chunks)
@@ -260,6 +288,7 @@ def ingest_repo(
             files,
             changed_paths=changed,
             edges=edges,
+            citations=citations,
             chunker_version=registered["chunker_version"] if stage == "enrich" else chunker.version,
         )
         store.write_json(

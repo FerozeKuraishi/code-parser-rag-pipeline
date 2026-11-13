@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info: {title: Acme Pay API, version: '2.4.0', description: Fictional payment provider used as a vendor fixture.}
+servers:
+  - url: https://api.acme-pay.example
+paths:
+  /v2/charges:
+    post:
+      operationId: createCharge
+      summary: Create a charge
+      description: Charges a card immediately. Amounts are integer minor units. Declines return error code AP-402.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChargeRequest'}
+      responses:
+        '201': {description: Charge captured}
+        '402': {description: Card declined (AP-402)}
+  /v2/charges/{chargeId}/refunds:
+    post:
+      operationId: refundCharge
+      summary: Refund a charge
+      parameters:
+        - {name: chargeId, in: path, required: true, schema: {type: string}}
+      responses:
+        '201': {description: Refund created}
+components:
+  schemas:
+    ChargeRequest:
+      type: object
+      required: [amount, currency, card_token]
+      properties:
+        amount: {type: integer, minimum: 1}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        card_token: {type: string}

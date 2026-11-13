@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info: {title: Acme Pay API, version: '3.0.0', description: Fictional payment provider used as a vendor fixture. v3 replaces charges with payment intents.}
+servers:
+  - url: https://api.acme-pay.example
+paths:
+  /v3/payment-intents:
+    post:
+      operationId: createPaymentIntent
+      summary: Create a payment intent to charge a card
+      description: Replaces v2 charges. Confirmation is asynchronous; declines return error code PI-DECLINED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, currency, payment_method]
+              properties:
+                amount: {type: integer, minimum: 1}
+                currency: {type: string}
+                payment_method: {type: string}
+      responses:
+        '202': {description: Payment intent accepted}
