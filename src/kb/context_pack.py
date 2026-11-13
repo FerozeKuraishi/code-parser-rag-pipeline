@@ -18,6 +18,7 @@ import subprocess
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Literal
 
@@ -99,7 +100,8 @@ def _scope(path, branch, domain):
         or not scope["repos"]
     ):
         raise ValueError("domain.yaml must list the repos in scope")
-    lists = {key: scope.get(key) or [] for key in ("repos", "packages", "schemas")}
+    # entry_points (optional) narrows a domain to natural-key glob patterns.
+    lists = {key: scope.get(key) or [] for key in ("repos", "packages", "schemas", "entry_points")}
     if any(
         not isinstance(v, list) or not all(isinstance(i, str) for i in v) for v in lists.values()
     ):
@@ -141,7 +143,13 @@ def inventory(conn, scope):
             (scope["repos"],),
         )
     }
-    return sorted(key for key in keys if _in_scope(key, scope))
+    patterns = scope.get("entry_points") or []
+    return sorted(
+        key
+        for key in keys
+        if _in_scope(key, scope)
+        and (not patterns or any(fnmatchcase(key, pattern) for pattern in patterns))
+    )
 
 
 def group(conn, entries, scope, *, max_size=12):
@@ -169,11 +177,19 @@ def group(conn, entries, scope, *, max_size=12):
     groups = defaultdict(list)
     for key in entries:
         groups[root(key)].append(key)
-    return [
-        members[i : i + max_size]
-        for members in sorted(groups.values(), key=lambda m: m[0])
-        for i in range(0, len(members), max_size)
-    ]
+
+    def anchor(key):
+        # Keep an operation next to the controller class that exposes it when splitting.
+        if key.startswith("api:"):
+            owners = sorted(n.split("#")[0] for n in neighbours[key] if n.startswith("java:"))
+            return (owners[0] if owners else key, key)
+        return (key.split("#")[0], key)
+
+    chunks = []
+    for members in sorted(groups.values(), key=lambda m: m[0]):
+        ordered = sorted(members, key=anchor)
+        chunks += [ordered[i : i + max_size] for i in range(0, len(ordered), max_size)]
+    return chunks
 
 
 def evidence(conn, keys, domain, *, budget=6000):

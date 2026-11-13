@@ -1,8 +1,8 @@
 # Local build status
 
-## Current milestone: M7 — vendor corpus and context pack (next)
+## Status: all milestones built (M0–M7); M2 strict recall gate open
 
-M0, M1, M3, M4, M5 and M6 are complete. M5 and M6 passed acceptance on November 12, 2026; the details are in their sections below. The app also deploys to Docker Desktop. M2 remains open on its strict recall gate: unconditional RRF does not beat vector-only on the 30-question development set, while the symbol-gated hybrid improves MRR at the same perfect recall. The vendor and context-pack workflow (M7) is not implemented yet.
+M0, M1, M3, M4, M5, M6 and M7 are complete. M5, M6 and M7 passed acceptance on November 12, 2026; the details are in their sections below. The app also deploys to Docker Desktop. M2 remains open on its strict recall gate: unconditional RRF does not beat vector-only on the 30-question development set, while the symbol-gated hybrid improves MRR at the same perfect recall.
 
 The sections below are in chronological order. Earlier sections keep the test counts from their own date.
 
@@ -358,6 +358,74 @@ Final command: `bash .build/test-m1.sh` → **359 passed in 286 s**. Lint and fo
 - The vendor and business-context tools are implemented and tested, but there is no real data until M7.
 - The configurations assume the default compose container name `kb-local-kb-watch-1`.
 
+## M7 vendor corpus, verified context and staleness (November 12, 2026)
+
+**Acceptance met.** All three spec criteria pass in automated tests. The vendor criterion also passed live:
+
+1. **The acme-pay question returns v2 docs, not v3.**
+   - Live, on the WSL index with real Qwen embeddings, after `kb repo add --local` registered this project's `corpus/` as `kb-corpus` (job 9: 5 files, 11 chunks). Hybrid search for "How do we charge a card with acme-pay and which error codes can it return?" returned only v2 units: the error-code intro, `POST /v2/charges`, `integration:acme-pay`, the v2 error table, the API overview and refunds.
+   - `get_vendor_integration` returned pinned version `v2`, five v2 docs and no v3. It also returned the adapter `java:com.example.payments.AcmePayAdapter` and the network path.
+   - v3 is still indexed and reachable by key; it is only excluded from ranked answers. Evidence: `.build/validation/live-m7-vendor.json`.
+2. **A merged rule loads as layer 4.** In `tests/integration/test_context.py`, a rule merged with `--no-ff` loads with status `verified`. Its reviewer comes from the merge commit, and each citation is hashed at the cited commit. A branch that was never merged is not ingested.
+3. **Changing the cited method marks the rule `stale`.** An unrelated change keeps it verified. `kb context-pack --restale` then lists the stale item with the cited code's diff, and does not report citations whose content is unchanged.
+
+### Built
+
+- **Vendor documents.** Files under `vendor/<vendor>/<version>/<doc>` are chunked as `vendor:<vendor>:<version>:<doc>#<unit>`:
+  - OpenAPI operations reuse the OpenAPI chunker and are re-keyed.
+  - PDF and Markdown files are split into heading sections, and every table becomes its own chunk.
+  - PDF citations use page numbers.
+  - Only vendor PDFs are read. Other PDFs are ignored.
+- **PDF conversion.** PyMuPDF 1.28.2 is used directly (`find_tables().to_markdown()` plus font-size headings), with no dependencies of its own. This deviates from the spec's pymupdf4llm: both its 1.28 and 2.x lines require `pymupdf_layout`, and current PyMuPDF requires `onnxruntime`, an ML layout model, which is too much for one fixture PDF. PyMuPDF is AGPL-3.0, which is acceptable for this local build. Its `find_tables` advisory `print()` is captured so stdout stays clean for `--json` and MCP output; a test asserts this.
+- **Integration registry.** `registry/<vendor>.yaml` becomes `integration:<vendor>`, with these links:
+  - `uses_version` → `vendor:<vendor>:<version>`
+  - `integrates_with` → adapter code
+  - `network_path` → `net:…`
+
+  Search, in all three modes, excludes vendor documents of versions the registry does not pin.
+- **Fixtures.** `corpus/` holds the fictional acme-pay v2 and v3 specs, a generated v2 error-code PDF (`scripts/make-vendor-pdf.py`, deterministic) and the registry entry pinning v2 with its adapter.
+- **Context items.** `domains/<D>/business-rules/*.md` in the context repo become `context:<D>:<ID>` layer 4 items with `cites` edges, so `find_dependents` on cited code also shows the rules that rest on it.
+  - Status is never taken from the file. Every publish derives it from citation hashes, so staleness survives re-parses and clears only when a reviewer re-cites. When a cited commit is no longer current, its hash is read from that commit's stored `chunks.jsonl`. If the commit was never indexed, the cite counts as unknown, and therefore stale.
+  - New columns `status`, `domain`, `vendor_id`, `reviewed_by` and `reviewed_at` flow through the model and loader. Regenerating the goldens added only these null keys, which was verified for every file.
+- **Local repositories.** `kb repo add --local /abs/path` accepts an existing Git repository.
+- **`kb context-pack --domain D`** follows the spec procedure:
+  - Inventory and grouping use no model; they are connected components over behavioral links. When a group is split, each operation stays next to its controller class.
+  - The local generator drafts one capability with its rules per group, using the spec's `rules-v1` prompt. Output is constrained by a JSON schema and validated by pydantic, with one retry.
+  - A self-check moves any rule whose cites do not resolve to current visible keys into `open-questions.md`.
+  - It writes a glossary, rule files with capability and provenance, and the branch `pack/<D>/<date>`, then returns the checkout to its original branch. It refuses to run if the context repo has uncommitted changes.
+  - **Access guard (beyond the spec):** evidence is read as `kb_reader` with the context repo's own groups. A pack therefore cannot copy restricted code into rules readable by a wider audience; a test plants a hidden class and checks that it never reaches the prompt.
+  - `domain.yaml` accepts optional `entry_points` glob patterns to narrow a domain. Unscoped, petclinic's `owners` domain had 82 entry points; with the patterns it has 15, in 4 groups.
+- **Fix to an M6 tool.** The M6 vendor tool returned edge-derived data, the pinned version and network paths, even when the caller could not see the registry entry, because `kb_edge` carries no ACL. It now returns them only alongside a visible entry, and a test covers this.
+
+### Local workers
+
+`RegistryChunker` is the **first local implementation contribution to land**:
+
+- `gpt-oss:20b` did not return the harness's structured proposal; its JSON-schema output mode does not work with the harness, although its tool calling works well.
+- `qwen2.5-coder:14b` produced a compiling, contract-shaped draft. Review fixed a regex whose `]` closed its character class early and rejected valid adapters, and a loop variable that shadowed the file path in network-path edges. That draft was accepted.
+- The proposal and its provenance are recorded in the module docstring and under `.build/agents/registry-*`.
+
+### Live context pack
+
+`kb context-pack --domain owners` ran with the local `qwen2.5-coder:14b` against the WSL index. The context repo is `~/kb-context`, registered with `--local`.
+
+- **Run.** It took 69 s for 4 groups and produced 18 draft rules, 0 open questions, a glossary and the branch `pack/owners/2026-11-12`. The checkout returned to `main`.
+- **Citations.** Every cite resolves to a current key at `petclinic-rest@a4cb2c862722`.
+- **Quality.** The drafts are plausible but need review. For example, BR-OWNERS-001 claims, with `confidence: high`, that deleting an owner also deletes their pets. Its only cite, the DELETE operation, does not establish that.
+- **The branch is intentionally not merged.** Merging is the human review step, and merging unreviewed model output would mark it `verified` in the knowledge base. Criterion 2 is covered by the tests.
+
+Evidence is in `.build/validation/live-m7-pack.json`.
+
+### Tests
+
+The final command was `bash .build/test-m1.sh` → **380 passed in 304 s**. Lint and format are clean.
+
+### Limitations
+
+- The Docker deployment cannot see local repositories such as `kb-corpus` and `kb-context` unless they are mounted into the containers. The image is rebuilt with M7 code, but the M7 data was validated on the WSL index.
+- Drafting with `qwen2.5-coder:14b` costs about a minute or more per group on this GPU. Broad domains need `entry_points`.
+- The M5 decision on routing search by source type remains open.
+
 ## Milestone sequence
 
 - M0: complete; package, configuration, migrations, Postgres, doctor, bootstrap and tests.
@@ -367,7 +435,7 @@ Final command: `bash .build/test-m1.sh` → **359 passed in 286 s**. Lint and fo
 - M4: implemented and validated; summary/reranker retention gates reject enabling them on this corpus.
 - M5: complete; all chunkers, links graph and `kb impact` cross-language acceptance passed live.
 - M6: complete; six-tool MCP server (mcp 2.3.0), Docker-hosted stdio, agent acceptance with exact citations.
-- **M7 (next):** vendor registry and PDF chunkers, `kb context-pack`, `kb-context` repo, staleness. Acceptance: the acme-pay question returns v2 docs, not v3; a merged rule loads as layer 4; changing its cited method marks it `stale`. The MCP vendor/context tools already read these shapes. Decide the search routing question (M5) before relying on agent search quality.
+- M7: complete; vendor pinning live, layer 4 verification and staleness by test, local-model context pack drafted live.
 
 ## Decisions to preserve
 

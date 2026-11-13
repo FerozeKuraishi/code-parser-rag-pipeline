@@ -166,6 +166,31 @@ docker compose --profile app run --rm kb impact 'table:PUBLIC.OWNERS' --json
 - **Commits.** Registration clones the current branch head, so the container index can be newer than the WSL index's pinned commit. `kb eval` in the container refuses to run when its corpus lock does not match.
 - **Reset.** `docker compose --profile app down` stops the app. Adding `-v` also deletes both volumes, **including the WSL setup's Postgres data**, so to reset only the app, drop the `kb_app` database and the `kb-local_kb-data` volume instead.
 
+## Vendor docs, business context and staleness
+
+Vendor documentation lives under `vendor/<vendor>/<version>/` and is keyed `vendor:<vendor>:<version>:<doc>#<unit>`. It can be OpenAPI, PDF or Markdown. Each PDF table becomes its own chunk, and PDF citations use page numbers. An integration registry entry, `registry/<vendor>.yaml`, pins the version the adapter uses. Search then answers vendor questions only from that version, while other versions stay reachable by key. This project's `corpus/` holds the fictional acme-pay fixture: a v2 and a v3 API, a v2 error-code PDF, and a registry entry pinning v2.
+
+```bash
+bash scripts/kb-wsl.sh kb repo add --local "/mnt/e/Code Parser-RAG Pipeline" --name kb-corpus   --branch main --groups public
+bash scripts/kb-wsl.sh kb ingest --repo kb-corpus --json
+```
+
+Business rules live in a separate local Git repo, `kb-context`, under `domains/<D>/business-rules/BR-<D>-<nnn>-<slug>.md`. The domain's scope is defined in `domains/<D>/domain.yaml`, which lists `repos`, `packages` and `schemas`, plus optional `entry_points` glob patterns.
+
+```bash
+bash scripts/kb-wsl.sh kb repo add --local ~/kb-context --name kb-context --branch main --groups public
+bash scripts/kb-wsl.sh kb context-pack --domain owners          # drafts onto pack/owners/<date>
+git -C ~/kb-context diff main...pack/owners/<date>              # review
+git -C ~/kb-context merge --no-ff pack/owners/<date>            # merging = verifying
+bash scripts/kb-wsl.sh kb sync --repo kb-context                # loads merged rules as layer 4
+bash scripts/kb-wsl.sh kb context-pack --domain owners --restale  # stale rules with code diffs
+```
+
+- **Drafting.** The local generator writes the drafts using the spec's `rules-v1` prompt and a validated JSON schema. A rule whose citations don't resolve moves to `open-questions.md`.
+- **Access.** Evidence is read with the context repo's own access groups, so a pack never exposes code that its readers could not already see.
+- **Verification.** Only the `main` branch is ingested. A merged rule becomes `verified`, and its reviewer is the author of the merge commit.
+- **Staleness.** When any cited symbol's content changes, the rule becomes `stale`. It returns to `verified` when a reviewer updates the citation and merges again.
+
 ## MCP server for VS Code, Claude Code and Claude Desktop
 
 `kb serve-mcp` serves six read-only tools over stdio:

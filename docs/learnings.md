@@ -76,6 +76,17 @@ The M5 session (Claude Code orchestrator) took these steps:
 - A publication marker binds chunks to the scanner, parser code and policy. Any parser code change forces a full re-parse, while vectors are still reused.
 - Claim queue jobs before model work, and hold advisory locks for repository ownership. Never hold a write transaction during inference.
 
+## M7: vendor docs and business context
+
+- **Derive state, don't store it.** Taking a context item's `verified` or `stale` status from the file, or keeping it in an upserted column, would erase staleness on any re-parse. Computing it from citation hashes on every publish keeps it correct.
+- **Measure staleness by content, not commits.** A cite whose commit moved but whose content did not change is still valid. `--restale` first reported such cites, until a test caught it.
+- **Treat edges as public.** `kb_edge` has no ACL, so data derived from edges, such as pinned versions and network paths, may only be returned alongside a visible chunk.
+- **Bound model input by the audience of the output.** Drafting evidence is read with the context repo's groups, so an LLM pack cannot launder restricted code into wider-readable rules.
+- **Split oversized groups by structure, not by sort order.** Splitting by sorted key separated API operations from their controllers; ordering by owning class keeps related evidence together.
+- **Keep the human review gate.** Local drafts were fast (69 s for 18 rules) and fully cited, but still over-claimed with high confidence. Never merge model output on someone's behalf.
+- **Watch for stdout from libraries.** PyMuPDF `print()`s advisories, which would corrupt `--json` and MCP output. Capture them and assert stdout is empty in a test.
+- **Avoid escape sequences in shell heredocs on this setup.** Twice, `\n` and `\0` reached the file as raw control bytes. Write such code with the editor tool, or build it with `chr()`.
+
 ## Process
 
 - **Check before "fixing."** An apparent DDL citation bug (an index on "line 13") was a misread fixture; the citation was correct.

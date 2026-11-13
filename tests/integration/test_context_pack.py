@@ -136,6 +136,17 @@ def test_pack_writes_a_reviewable_branch_and_moves_unresolved_rules_to_questions
     )
 
 
+def test_entry_point_patterns_narrow_the_inventory(packed):
+    from kb.context_pack import _reader, inventory
+
+    cfg = packed[0]
+    scope = {"repos": ["fixture"], "packages": ["demo"], "schemas": ["PUBLIC"], "entry_points": []}
+    with _reader(cfg, ["team"]) as conn:
+        everything = inventory(conn, scope)
+        narrowed = inventory(conn, {**scope, "entry_points": ["table:PUBLIC.OWN*"]})
+    assert "table:PUBLIC.PETS" in everything and narrowed == ["table:PUBLIC.OWNERS"]
+
+
 def test_merged_pack_loads_as_layer_4_and_restale_reports_the_cited_change(packed):
     cfg, source, git, repo, context, cgit, _, result = packed
     cgit("merge", "--no-ff", "-m", "Review owners pack", result.branch)
