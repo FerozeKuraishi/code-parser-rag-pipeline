@@ -39,7 +39,9 @@ RUN apt-get update \
     && useradd --uid 1000 --create-home kb \
     && install -d -o kb -g kb /data \
     && git config --system --add safe.directory /sources/kb-local \
-    && git config --system --add safe.directory /sources/kb-context
+    && git config --system --add safe.directory /sources/kb-local/.git \
+    && git config --system --add safe.directory /sources/kb-context \
+    && git config --system --add safe.directory /sources/kb-context/.git
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build /usr/local/bin/gitleaks /usr/local/bin/gitleaks
 COPY --from=build /opt/token-cache /opt/token-cache

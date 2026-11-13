@@ -13,3 +13,5 @@ dist/
 build/
 .coverage
 htmlcov/
+# Generated email handoff; the Markdown source is tracked.
+docs/Workplace Code Knowledge Base Rebuild Guide.docx

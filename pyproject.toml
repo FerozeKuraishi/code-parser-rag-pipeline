@@ -53,7 +53,9 @@ include = [
   "/src", "/sql", "/config/kb.yaml", "/config/gitleaks.toml", "/corpus/repos.yaml",
   "/scripts", "/tests", "/spec", "/docs", "/eval",
   "/README.md", "/pyproject.toml", "/.python-version", "/.env.example",
-  "/docker-compose.yml", "/uv.lock", "/AGENTS.md", "/.gitignore",
+  "/Dockerfile", "/docker-compose.yml", "/.dockerignore", "/.mcp.json",
+  "/.vscode/mcp.json", "/.gitattributes", "/uv.lock", "/AGENTS.md", "/.gitignore",
+  "/corpus/vendor", "/corpus/registry", "/corpus/adapters",
 ]
 exclude = ["**/__pycache__", "**/*.pyc"]
 

@@ -3,12 +3,13 @@
 from collections import defaultdict
 
 import sqlglot
-from sqlglot import exp
+from sqlglot import Dialect, exp
 from sqlglot.errors import ParseError
-from sqlglot.tokens import Tokenizer, TokenType
+from sqlglot.tokens import TokenType
 
 from kb.models import Edge
 from kb.parse.common import ChunkBuilder, excluded
+from kb.parse.sqlplus import mask_sqlplus
 
 
 def table_key(table):
@@ -22,7 +23,7 @@ def table_key(table):
 
 
 class DDLChunker:
-    version = 1
+    version = 2
 
     def __init__(self, settings=None, *, branch="main", groups=None):
         self.builder = ChunkBuilder(settings, branch=branch, groups=groups, version=self.version)
@@ -33,9 +34,12 @@ class DDLChunker:
     def parse(self, repo, path, text, sha):
         if not self.matches(path) or excluded(path, text):
             return [], []
+        # Mask client commands before lexing; preserve original offsets and literal values.
+        masked, sqlplus = mask_sqlplus(text)
+        dialect = "oracle" if sqlplus else None
         # Lexer offsets retain comments/literal semicolons while locating terminators.
         bounds, start, statement_tokens = [], 0, []
-        for token in Tokenizer().tokenize(text):
+        for token in Dialect.get_or_raise(dialect).tokenizer().tokenize(masked):
             statement_tokens.append(token)
             if token.token_type == TokenType.SEMICOLON:
                 bounds.append((start, token.end + 1, statement_tokens))
@@ -63,6 +67,9 @@ class DDLChunker:
                 kind_index += 1
             if kind_index >= len(words) or words[kind_index] not in {"TABLE", "INDEX", "COLUMN"}:
                 continue
+            # Leading client commands are whitespace in the parse view, not citation content.
+            if sqlplus:
+                start = lexical[0].start
             fragment = text[start:end]
             leading = len(fragment) - len(fragment.lstrip())
             start += leading
@@ -70,11 +77,12 @@ class DDLChunker:
             if not content:
                 continue
             try:
-                parsed = sqlglot.parse_one(content)
+                # SQLGlot's fallback warning normally echoes source. Disable its excerpt.
+                parsed = sqlglot.parse_one(masked[start:end], read=dialect, error_message_context=0)
             except ParseError:
                 raise ValueError("SQL DDL parsing failed") from None
             if not isinstance(parsed, (exp.Create, exp.Alter, exp.Comment)):
-                continue
+                raise ValueError("SQL DDL syntax is unsupported")
             kind = (parsed.args.get("kind") or "").upper()
             if kind not in {"TABLE", "INDEX", "COLUMN"}:
                 continue

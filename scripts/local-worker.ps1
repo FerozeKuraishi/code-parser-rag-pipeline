@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 if (-not $TaskFile -or -not $OutputPath -or -not $Model) {
     throw 'TaskFile, OutputPath and Model are required; interactive prompts are disabled.'
 }
-$kbTask = Get-Content -LiteralPath $TaskFile -Raw
+$kbTask = [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $TaskFile).Path)
 $kbSchema = @{
     type = 'object'
     required = @('files', 'notes')

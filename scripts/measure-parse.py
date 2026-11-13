@@ -43,7 +43,10 @@ def main():
         "corpus": args.label,
         "documents": len(documents),
         "skipped_not_utf8": skipped,
-        "parsed": parsed,
+        "parsed": parsed,  # Legacy report field: matched attempts, including failures.
+        "attempted": parsed,
+        "succeeded": parsed - len(failures),
+        "unmatched": len(documents) - parsed,
         "chunks": chunks,
         "kinds": dict(kinds.most_common()),
         "failed": len(failures),

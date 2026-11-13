@@ -1,8 +1,10 @@
 # Local code knowledge base
 
-Implementation of the spec in `spec/`. M0/M1 provide Java ingestion and vector search. M2 adds keyword/hybrid search and a pinned evaluation harness. Petclinic is indexed locally with 648 chunks and verified citations. The strict hybrid-recall acceptance gate is not met; vector search remains the default. Incremental sync, additional languages, graph traversal, MCP and context packs remain. See `docs/build-status.md` for evidence.
+Implementation of milestones M0–M7 in `spec/`: structure-aware ingestion, incremental sync, vector/keyword/hybrid search, cross-language impact, a six-tool MCP server, vendor version pinning and reviewed context packs. Python, Postgres and models run locally. The strict hybrid-recall improvement gate remains unmet; vector search remains the default, and summaries and reranking remain disabled after evaluation. Context-pack drafts require human review before merging. See `docs/build-status.md` for measured results and remaining limitations, and `docs/runbook.md` for local commands.
 
 Python runs in WSL2, Postgres in Docker Desktop, and models in Windows Ollama. The existing Ubuntu 22.04 distro is supported with managed Python 3.12; the target distro in the spec is Ubuntu 24.04.
+
+For an independent workplace rebuild where this code cannot be imported, see [the reconstruction guide](docs/workplace-rebuild-guide.md). Its generated Word version is `docs/Workplace Code Knowledge Base Rebuild Guide.docx`; it includes implementation history, contracts, validation steps, and unresolved acceptance work without pipeline source code.
 
 ## Bootstrap
 

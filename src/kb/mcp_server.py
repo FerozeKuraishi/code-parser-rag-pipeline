@@ -43,6 +43,9 @@ inferred (generated summary), draft (unreviewed), verified (reviewed). Natural k
 java:pkg.Class#method(Type), api:GET /path/{id}, table:SCHEMA.NAME, ts:path#Class.member.
 Use search_code to find code, get_symbol to read a unit, find_dependents for impact,
 get_api_contract to connect an endpoint to its controller and clients."""
+INSTRUCTIONS += """ For vendor integration questions, call get_vendor_integration first. Use its
+pinned vendor docs for API request fields and remote error codes, and its adapter link for local
+implementation. Local argument validation alone does not establish the vendor's API errors."""
 
 
 class Hit(BaseModel):
@@ -175,7 +178,8 @@ def build_server(config, groups: list[str], *, embedder=None) -> MCPServer:
     def get_vendor_integration(
         vendor: Annotated[str, Field(min_length=1, max_length=100)],
     ) -> symbols.VendorIntegration:
-        """Registry entry, pinned-version docs, adapter code and network path for a vendor."""
+        """Start here for vendor API questions: pinned-version request/error-code docs, registry
+        entry, adapter code and network path. Read the docs for remote API error codes."""
         return symbols.get_vendor_integration(config, vendor, groups=groups)
 
     @tool

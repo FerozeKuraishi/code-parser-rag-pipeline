@@ -22,3 +22,21 @@ repos:
     license: fictional fixtures authored for this project
     include: ["corpus/vendor/*", "corpus/registry/*", "corpus/adapters/*"]
     notes: acme-pay v2/v3 API specs, v2 error-code PDF, integration registry pinning v2, adapter.
+  - name: terraform-aws-vpc
+    url: https://github.com/terraform-aws-modules/terraform-aws-vpc.git
+    branch: master
+    groups: [public]
+    license: Apache-2.0
+    license_evidence: LICENSE at b3abd6df2ecf052451a361ed55b8f06f8742a795
+    license_checked: 2026-11-12
+    include: ["main.tf", "outputs.tf", "variables.tf", "versions.tf", "vpc-flow-logs.tf"]
+    notes: Root module only (5 files, 97 chunks); never executed. Broad-corpus measurement also covers examples and wrappers, where 2 indivisible module calls exceed the 1500-token limit and fail explicitly.
+  - name: oracle-ddl
+    url: https://github.com/oracle-samples/db-sample-schemas.git
+    branch: main
+    groups: [public]
+    license: MIT
+    license_evidence: LICENSE.txt at 6660bad68c07bd143430ace58565b3f727e17263
+    license_checked: 2026-11-12
+    include: ["customer_orders/co_create.sql"]
+    notes: Customer Orders definitions only; SQL is parsed, never executed. Seven complete CREATE TABLE definitions plus associated metadata are validated. SQLPlus installers, population scripts, Sales History and unsupported Oracle syntax remain outside this bounded ingestion; broad-corpus failures are recorded separately.
