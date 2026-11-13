@@ -144,6 +144,28 @@ By default, `kb impact` returns dependents: what a change to the starting key af
 
 Angular `HttpClient` calls resolve imported `environment` constants, class fields and local `const` URLs. Mutated or computed URLs are never guessed. Controllers that implement generated `*Api` interfaces bind to operations by `operationId`. The contract's literal server URL adds a `route_alias` from the client-visible path (`/petclinic/api/owners/{ownerId}`) to the contract path (`/owners/{ownerId}`).
 
+## Docker Desktop deployment
+
+The app also runs as containers beside the Postgres service, with no WSL, `uv` or loopback bridge required. Run these from PowerShell or WSL in the project folder:
+
+```bash
+docker compose --profile app up -d --build        # postgres + kb_app database + migrations + watcher
+docker compose --profile app run --rm kb doctor --json
+docker compose --profile app run --rm kb repo add https://github.com/spring-petclinic/spring-petclinic-rest.git \
+  --name petclinic-rest --branch master --groups public
+docker compose --profile app run --rm kb repo add https://github.com/spring-petclinic/spring-petclinic-angular.git \
+  --name petclinic-angular --branch master --groups public
+docker compose logs -f kb-watch                    # the watcher ingests newly registered repos
+docker compose --profile app run --rm kb search 'telephone validation' --mode hybrid
+docker compose --profile app run --rm kb impact 'table:PUBLIC.OWNERS' --json
+```
+
+- **Isolation.** The containers use their own database (`kb_app`, created on first start in the same Postgres container) and a `kb-data` volume. They never share clones, caches or index rows with the WSL setup, so both can run at once. Plain `docker compose up -d` still starts only Postgres.
+- **Models.** Containers reach the Windows Ollama at `host.docker.internal:11434`; override it with `KB_DOCKER_OLLAMA_URL`. The caller groups default to `public`; override them with `KB_DOCKER_GROUPS`.
+- **Image contents.** The image (`kb-local-app:0.1.0`) is built from `uv.lock` with the pinned gitleaks release and token encoding, verified by checksum at build time. It runs as a non-root user and makes no bootstrap downloads at runtime. The optional reranker is not included.
+- **Commits.** Registration clones the current branch head, so the container index can be newer than the WSL index's pinned commit. `kb eval` in the container refuses to run when its corpus lock does not match.
+- **Reset.** `docker compose --profile app down` stops the app. Adding `-v` also deletes both volumes, **including the WSL setup's Postgres data**, so to reset only the app, drop the `kb_app` database and the `kb-local_kb-data` volume instead.
+
 ## Integration tests
 
 Create a separate empty database named `kb_test` in the local Postgres container, then explicitly opt in:

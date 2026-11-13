@@ -1,0 +1,13 @@
+# Build context: only what the image copies. Never send credentials, caches or local data.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!sql/
+!config/kb.yaml
+!config/gitleaks.toml
+!corpus/repos.yaml
+!eval/
+**/__pycache__
+**/*.py[cod]

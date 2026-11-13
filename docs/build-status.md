@@ -248,6 +248,42 @@ This needs a decision before M6 exposes `search_code` to agents. Evidence is in 
 - A controller records its contract dependency only when its interface currently matches an operation tag. A first operation added later for that interface is picked up by `kb reconcile` or full ingest, not by incremental sync.
 - The spec's open question on the utPLSQL parse-error rate is not yet measured. The Terraform, Oracle-DDL and utPLSQL public corpora are not yet ingested; those chunkers are validated on fixtures only.
 
+## Docker Desktop deployment (November 12, 2026)
+
+The app now also runs as containers beside Postgres. `Dockerfile` builds `kb-local-app:0.1.0`, a 510 MB image:
+
+- Python 3.12.16 and uv 0.13.7, both pinned by image digest.
+- Dependencies from `uv.lock`, installed without dev dependencies.
+- gitleaks 8.30.1 and the `cl100k_base` token encoding, both added with checksum verification.
+- A non-root `kb` user (uid 1000).
+- A build-time self-check that the token cache works. It caught a root-only file mode on its first build.
+
+Bootstrap downloads happen only during `docker build`.
+
+`docker compose --profile app up -d` adds four services:
+
+- `kb-app-db` creates the `kb_app` database once.
+- `kb-migrate` runs `kb init`.
+- `kb-watch` is the long-running poller and job runner.
+- `kb` runs one-off CLI commands.
+
+The `app` profile leaves the Postgres-only workflow unchanged. The existing Postgres container was not recreated: it showed 38 hours of uptime afterwards. The app uses its own database and `kb-data` volume, so it never shares clones or index rows with the WSL setup. Ollama is reached at `host.docker.internal:11434`, so no bridge is needed.
+
+Evidence, all from inside containers:
+
+| Check | Result |
+| --- | --- |
+| `kb doctor --json` | 10/10, including a real 1024-dimension Qwen embedding and a generator response |
+| Repository registration through the container CLI | Both repos registered; `kb-watch` then ingested them itself |
+| Watcher job 1: petclinic-angular, commit `306b4df` | 47 chunks |
+| Watcher job 2: petclinic-rest, pinned `a4cb2c8` (the branch head has not moved) | 988 chunks, all embedded fresh |
+| `kb search` | Returns cited results |
+| `kb impact 'table:PUBLIC.OWNERS'` | 387 results containing all five required artifacts at the same depths as in WSL |
+| `--as nobody` | 0 search results and 0 impact results |
+| `kb eval --variant ast-hybrid-symbols` | Recall@10 0.967, MRR@10 0.8444 (identical to WSL run 24), **p50 62 ms versus 274 ms in WSL** |
+
+The latency gap is the WSL loopback bridge, since containers reach Postgres directly. Evidence is in ignored `.build/validation/docker-*.json`.
+
 ## Milestone sequence
 
 - M0: complete; package, configuration, migrations, Postgres, doctor, bootstrap and tests.

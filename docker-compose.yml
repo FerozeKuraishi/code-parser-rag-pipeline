@@ -1,4 +1,21 @@
 name: kb-local
+
+# The app services are opt-in: `docker compose up -d` still starts only Postgres for the WSL
+# workflow. `docker compose --profile app up -d --build` deploys the containerized app, with its
+# own database (kb_app) and data volume so it never shares clones or caches with the WSL setup.
+x-kb-app: &kb-app
+  build: .
+  image: kb-local-app:0.1.0
+  profiles: ["app"]
+  environment:
+    KB_DB_URL: postgresql://kb:${KB_DB_PASSWORD:-kb}@postgres:5432/kb_app
+    KB_READER_DB_URL: postgresql://kb_reader:kb_reader@postgres:5432/kb_app
+    KB_OLLAMA_URL: ${KB_DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}
+    KB_GROUPS: ${KB_DOCKER_GROUPS:-public}
+  volumes:
+    - kb-data:/data
+  mem_limit: 3g
+
 services:
   postgres:
     image: pgvector/pgvector:0.8.2-pg17
@@ -17,5 +34,46 @@ services:
       timeout: 3s
       retries: 20
     mem_limit: 2g
+
+  # One-shot: create the app database if it does not exist (idempotent).
+  kb-app-db:
+    image: pgvector/pgvector:0.8.2-pg17
+    profiles: ["app"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      PGPASSWORD: ${KB_DB_PASSWORD:-kb}
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        psql -h postgres -U kb -d kb -tAc "SELECT 1 FROM pg_database WHERE datname='kb_app'"
+        | grep -q 1 || createdb -h postgres -U kb kb_app
+    restart: "no"
+
+  # One-shot: apply checksummed migrations (idempotent and serialized by kb init).
+  kb-migrate:
+    <<: *kb-app
+    command: ["init"]
+    depends_on:
+      kb-app-db: {condition: service_completed_successfully}
+    restart: "no"
+
+  # Long-running: fetch registered repos, enqueue and run sync jobs, reconcile daily.
+  kb-watch:
+    <<: *kb-app
+    command: ["watch"]
+    depends_on:
+      kb-migrate: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  # CLI for one-off commands: docker compose --profile app run --rm kb <command> [args]
+  kb:
+    <<: *kb-app
+    command: ["doctor"]
+    depends_on:
+      kb-migrate: {condition: service_completed_successfully}
+    restart: "no"
+
 volumes:
   kb-postgres:
+  kb-data:
