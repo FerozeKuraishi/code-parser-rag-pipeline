@@ -330,6 +330,26 @@ def impact(
             typer.echo(f"{hit.depth}: {hit.nkey} [{hit.rel or 'start'}]\n   {hit.citation}")
 
 
+@app.command("serve-mcp")
+def serve_mcp(config: Path = Path("config/kb.yaml")):
+    """Serve the six read-only MCP tools over stdio; caller groups come from KB_GROUPS."""
+    import logging
+    import sys
+
+    cfg = _settings(config)
+    # stdout is the protocol channel: everything else goes to stderr.
+    logging.basicConfig(stream=sys.stderr, level=logging.WARNING, format="%(name)s: %(message)s")
+    groups = os.environ.get("KB_GROUPS", ",".join(cfg.acl.default_groups)).split(",")
+    from kb.mcp_server import build_server
+
+    try:
+        server = build_server(cfg, groups)
+    except ValueError:
+        typer.echo("KB_GROUPS must list nonblank groups separated by commas.", err=True)
+        raise typer.Exit(2) from None
+    server.run("stdio")
+
+
 @app.command("eval")
 def evaluate(
     variant: str | None = None,

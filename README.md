@@ -166,6 +166,43 @@ docker compose --profile app run --rm kb impact 'table:PUBLIC.OWNERS' --json
 - **Commits.** Registration clones the current branch head, so the container index can be newer than the WSL index's pinned commit. `kb eval` in the container refuses to run when its corpus lock does not match.
 - **Reset.** `docker compose --profile app down` stops the app. Adding `-v` also deletes both volumes, **including the WSL setup's Postgres data**, so to reset only the app, drop the `kb_app` database and the `kb-local_kb-data` volume instead.
 
+## MCP server for VS Code, Claude Code and Claude Desktop
+
+`kb serve-mcp` serves six read-only tools over stdio:
+
+| Tool | What it returns |
+| --- | --- |
+| `search_code` | Ranked units with citation, layer label and score; `source_types` filter, for example `["code"]` |
+| `get_symbol` | All parts of a unit, with its parent outline and inferred summary |
+| `find_dependents` | Impact results grouped by relationship |
+| `get_api_contract` | The operation for a contract or client URL (parameter names may differ), its exposing controller and calling clients |
+| `get_vendor_integration` | Registry entry, docs, adapters and network paths; empty until M7 data exists |
+| `get_business_context` | Verified items first, drafts and stale items labelled, each with citations; empty until M7 |
+
+**Security model.** Caller groups come from the server's `KB_GROUPS`, never from a tool argument. Every lookup runs as `kb_reader` under row-level security, so missing and unauthorized keys look identical. stdout carries only the protocol. Errors reach the client as a sanitized message, and the server log records only the exception type.
+
+The checked-in client configurations run the server inside the Docker watcher container, so neither WSL nor the bridge is involved. Start the stack first with `docker compose --profile app up -d`.
+
+- **Claude Code** (CLI or the VS Code extension): `.mcp.json` at the project root. Approve the `kb` server when prompted.
+- **VS Code agent mode**: `.vscode/mcp.json`.
+- **Claude Desktop**: add the same server to `%APPDATA%\Claude\claude_desktop_config.json`:
+
+```json
+{"mcpServers": {"kb": {"command": "docker",
+  "args": ["exec", "-i", "-e", "KB_GROUPS=public", "kb-local-kb-watch-1", "kb", "serve-mcp"]}}}
+```
+
+To use the WSL index instead, run `wsl -e bash -lc "cd '/mnt/e/Code Parser-RAG Pipeline' && bash scripts/kb-wsl.sh kb serve-mcp"`. This requires the loopback bridge.
+
+**Fully local agent.** A local Ollama model can answer questions through the same tools, with no cloud model involved:
+
+```bash
+bash scripts/kb-wsl.sh python scripts/local-mcp-agent.py --model gpt-oss:20b \
+  "Which version-two REST method serves a paginated owner list with a last-name filter?"
+```
+
+It prints one JSON line per question: the answer, the tools called, and whether the cited string came from a tool result. On this workstation, `gpt-oss:20b` takes 2–5 minutes per question.
+
 ## Integration tests
 
 Create a separate empty database named `kb_test` in the local Postgres container, then explicitly opt in:

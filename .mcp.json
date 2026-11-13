@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "kb": {
+      "command": "docker",
+      "args": ["exec", "-i", "-e", "KB_GROUPS=public", "kb-local-kb-watch-1", "kb", "serve-mcp"]
+    }
+  }
+}

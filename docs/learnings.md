@@ -40,6 +40,9 @@ The M5 session (Claude Code orchestrator) took these steps:
 
 - **Every local draft so far needed heavy correction or outright rejection.** That covers gpt-oss 20B, Granite 3B and 8B, and qwen2.5-coder 14B. Failures included invalid validators, wrong API shapes, assumed-success checks, syntax errors and wrong AST node assumptions. Qwen 27B failed CUDA initialization.
 - **What works:** a narrow contract for pure functions, the contract tests pasted into the prompt, grammar or API facts verified by probing before review, and acceptance only on independently run tests. A model's self-report is never evidence.
+- **Expect rejections in this session too.** In the M5/M6 session, both contract-driven `qwen2.5-coder:14b` drafts (`ts_scope.py` and `symbols.py`) failed to compile and were rejected. That makes zero accepted local implementation drafts so far. Narrower single-function tasks, or a larger coding model that fits in 16 GB, are the next things to try.
+- **Local models work well as MCP agents.** `gpt-oss:20b` with Ollama tool calling answered the golden questions through the kb MCP tools with exact, tool-sourced citations. It needed 2–5 minutes per question, against about 20 s for a cloud agent.
+- **Prefer local agents for acceptance runs.** Use cloud agents only as a cross-check, and label them as cloud in the record.
 - **Keep the record honest.** Store transcripts under ignored `.build/agents/`, and record each rejection and any substitution in the build status. Never substitute silently.
 
 ## Retrieval quality
@@ -74,5 +77,7 @@ The M5 session (Claude Code orchestrator) took these steps:
 ## Process
 
 - **Check before "fixing."** An apparent DDL citation bug (an index on "line 13") was a misread fixture; the citation was correct.
+- **Check the current major version of every SDK before building on old research.** `mcp` moved from 1.x to 2.x: `FastMCP` became `MCPServer`, and the 1.x import now raises an error.
+- **Derive counts from the source instead of hard-coding them.** Two database tests hard-coded the number of migrations and broke when `003` was added.
 - **Re-run the evaluation after any corpus change.** The M5 regression was caught only because the evaluation was re-run.
 - **Record measured failures openly.** The M2 strict gate and the post-M5 regression are documented, not hidden by changing defaults.

@@ -8,6 +8,21 @@ from kb.embed.ollama import OllamaEmbedder
 from kb.models import SearchHit
 from kb.retrieve.results import render_hits
 
+# Spec kb_chunk.source_type values.
+SOURCE_TYPES = frozenset(
+    {"code", "api", "event", "db", "plsql", "iac", "config", "doc", "vendor", "context", "change"}
+)
+
+
+def validate_source_types(source_types):
+    """None means all types; otherwise a nonempty sorted list of known types."""
+    if source_types is None:
+        return None
+    values = sorted(set(source_types))
+    if not values or not set(values) <= SOURCE_TYPES:
+        raise ValueError("Unknown source type filter")
+    return values
+
 
 def search_vector(
     config: Config,
@@ -17,6 +32,7 @@ def search_vector(
     repo: str | None = None,
     k: int | None = None,
     embedder=None,
+    source_types: list[str] | None = None,
 ) -> list[SearchHit]:
     limit = config.search.final_k if k is None else k
     if not 1 <= limit <= 100 or not query.strip():
@@ -55,6 +71,7 @@ def search_vector(
                     AND (c.layer<>2 OR p.chunk_id IS NOT NULL)
                     AND e.content_hash=c.content_hash
                     AND (%(repo)s::text IS NULL OR c.repo=%(repo)s)
+                    AND (%(types)s::text[] IS NULL OR c.source_type=ANY(%(types)s))
                 ORDER BY e.embedding <=> %(vector)s::halfvec(1024) LIMIT %(candidates)s
             ), best AS (
                 -- One result per artifact: split parts share repo/path/nkey; keep the best part.
@@ -75,6 +92,7 @@ def search_vector(
             {
                 "vector": str(vector),
                 "repo": repo,
+                "types": validate_source_types(source_types),
                 "k": limit,
                 # Headroom so collapsing sibling parts and summaries still fills k results.
                 "candidates": limit * 4,

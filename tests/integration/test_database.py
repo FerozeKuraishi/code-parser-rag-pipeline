@@ -8,13 +8,14 @@ from kb.db import MigrationError, migrate
 
 pytestmark = pytest.mark.integration
 MIGRATIONS = Path(__file__).parents[2] / "sql"
+COUNT = len(list(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql")))
 
 
 def test_initialization_is_repeatable_and_all_tables_exist(initialized_db):
     url, _ = initialized_db
     assert migrate(url, MIGRATIONS) == []
     with psycopg.connect(url) as conn:
-        assert conn.execute("SELECT count(*) FROM kb_schema_migration").fetchone()[0] == 2
+        assert conn.execute("SELECT count(*) FROM kb_schema_migration").fetchone()[0] == COUNT
         for table in ("repo", "file", "chunk", "embedding", "edge", "citation", "job", "eval_run"):
             assert conn.execute("SELECT to_regclass(%s)", (f"kb_{table}",)).fetchone()[0]
         assert conn.execute("SELECT extversion FROM pg_extension WHERE extname='vector'").fetchone()
@@ -24,7 +25,7 @@ def test_concurrent_initialization_serializes(isolated_db):
     url, _ = isolated_db
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(lambda _: migrate(url, MIGRATIONS), range(2)))
-    assert sorted(map(len, results)) == [0, 2]
+    assert sorted(map(len, results)) == [0, COUNT]
 
 
 def test_migration_failure_rolls_back_everything(isolated_db, tmp_path):

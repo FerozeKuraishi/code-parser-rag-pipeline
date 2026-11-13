@@ -1,8 +1,8 @@
 # Local build status
 
-## Current milestone: M6 — MCP server (next)
+## Current milestone: M7 — vendor corpus and context pack (next)
 
-M0, M1, M3, M4 and M5 are complete. M5's acceptance passed live on November 12, 2026, and the details are in the M5 section below. M2 remains open on its strict recall gate: unconditional RRF does not beat vector-only on the 30-question development set, while the symbol-gated hybrid improves MRR at the same perfect recall. The MCP server (M6) and the vendor/context-pack workflow (M7) are not implemented yet.
+M0, M1, M3, M4, M5 and M6 are complete. M5 and M6 passed acceptance on November 12, 2026; the details are in their sections below. The app also deploys to Docker Desktop. M2 remains open on its strict recall gate: unconditional RRF does not beat vector-only on the 30-question development set, while the symbol-gated hybrid improves MRR at the same perfect recall. The vendor and context-pack workflow (M7) is not implemented yet.
 
 The sections below are in chronological order. Earlier sections keep the test counts from their own date.
 
@@ -284,6 +284,80 @@ Evidence, all from inside containers:
 
 The latency gap is the WSL loopback bridge, since containers reach Postgres directly. Evidence is in ignored `.build/validation/docker-*.json`.
 
+## M6 MCP server and acceptance (November 12, 2026)
+
+**Acceptance met by two agents, one fully local.** Each answered three golden questions through the MCP server alone, with the exact expected citations:
+
+- **Local (primary).** `scripts/local-mcp-agent.py` drives local Ollama `gpt-oss:20b`, on the GPU at 11.9 GB, through tool calling. It launches the server the same way `.mcp.json` does. Its system prompt is the server's own instructions. The script checks that each cited string was actually returned by a tool, which catches fabricated citations.
+- **Cloud (cross-check).** The Claude Code CLI, the agent that also runs in the VS Code extension, ran headless against `.mcp.json`. Every tool except the six kb tools was disallowed, and it ran from a directory with no source code.
+
+| Question | Expected natural key | Citation (both agents) | Local `gpt-oss:20b` | Cloud Claude Code |
+| --- | --- | --- | --- | --- |
+| q001 telephone format (missed the top 10 in the post-M5 search eval) | `…model.Owner` | `Owner.java#L34-L150`, exact | 287 s, 2 tool calls, $0 | 5 turns, $0.50 |
+| q011 v2 paginated owners | `…OwnerRestControllerV2#listOwnersPage(String,Integer,Integer)` | `OwnerRestControllerV2.java#L31-L40`, exact | 205 s, 3 tool calls, $0 | 4 turns, $0.50 |
+| q020 JDBC findByLastName | `…JdbcOwnerRepositoryImpl#findByLastName(String,Pageable)` | `JdbcOwnerRepositoryImpl.java#L94-L112`, exact | 105 s, 1 tool call, $0 | 4 turns, $0.21 |
+
+The local agent is about 10 times slower but costs nothing, and no data leaves the machine.
+
+Evidence:
+
+- `.build/validation/m6-local-agent-gpt-oss.jsonl` (local)
+- `m6-agent-q*.json` and `m6-acceptance.json` (cloud)
+
+An interactive run in the VS Code UI or in Claude Desktop is still worth doing by hand; the configurations are checked in.
+
+### SDK version
+
+**The pin differs from the earlier research.** Codex's notes targeted `mcp==1.20.0` with `from mcp.server.fastmcp import FastMCP`. Checking PyPI showed the stable line is now 2.x. The project pins `mcp==2.3.0`, released October 2, 2026; adding it changed no existing locked version.
+
+Changes in 2.x, verified against the downloaded wheel:
+
+- The renamed server API is `mcp.server.mcpserver.MCPServer`; `mcp.server.fastmcp` now raises `ModuleNotFoundError`.
+- Types live in `mcp_types`, with snake_case fields (`structured_content`, `is_error`, `read_only_hint`).
+- `Client(server)` connects in process for tests.
+- Unexpected tool exceptions reach the client only as "Error executing tool X", but the SDK still logs a rich traceback, including the exception message, to stderr.
+
+### Built
+
+- **`kb serve-mcp`.** `src/kb/mcp_server.py` builds a server for fixed caller groups taken from `KB_GROUPS`. It has six tools, all annotated read-only, non-destructive, idempotent and closed-world. They return typed structured output with bounded inputs; for example, `source_types` is an enum of the spec's eleven types. A guard turns kb validation errors into their fixed messages and every other failure into a sanitized "lookup failed" message, and it logs only the exception type.
+- **Read services.** `src/kb/retrieve/symbols.py` implements symbol parts, parent and summary; API contracts, which resolve client-visible aliases and differently named parameters to the operation, its exposing controller and its calling clients; business context, with verified items first and drafts and stale items labelled, plus citations; and vendor integration.
+- **Search filter.** Search gained a `source_types` filter in all three modes.
+- **Migration `003_citation_read.sql`.** The reader role can now read `kb_citation`, under a row policy: a citation is visible only when its item is visible.
+- **Client configuration.** `.mcp.json` (Claude Code) and `.vscode/mcp.json` (VS Code) launch `docker exec -i -e KB_GROUPS=public kb-local-kb-watch-1 kb serve-mcp`. The README shows the Claude Desktop entry.
+
+### Validation
+
+**Tests.** `tests/integration/test_mcp.py` (10 tests) checks:
+
+- The six tool names and their annotations, with no group-like arguments
+- Search citations, labels, the type filter, denial for an unauthorized group, and rejection of bad `k`, types and blank queries
+- `get_symbol` parts and parent, and its empty result when the caller is unauthorized
+- Dependents grouped by relationship, a narrowed relationship filter, and the hop bound
+- API contract resolution through alias and parameter shape, with callers
+- Business context ordering, query filtering, citations and denial
+- Citation row-level security for a real reader
+- The empty vendor result
+- A wrong reader password, which must not reach the client response or the logs
+- A real stdio subprocess that speaks protocol only and keeps source text out of stderr
+
+A further `source_types` test covers all three search modes.
+
+**Docker protocol check.** The official client drove `docker exec … kb serve-mcp` against the real index:
+
+- All six tools responded, and the server wrote 0 bytes to stderr.
+- `get_api_contract GET /petclinic/api/pettypes/{typeId}` resolved to `api:GET /pettypes/{petTypeId}`, with its controller `PetTypeRestControllerV1#getPetType(Integer)` and its Angular caller `PetTypeService.getPetTypeById`.
+- `find_dependents` reached the Angular `getOwnerById`.
+
+**Local worker.** `qwen2.5-coder:14b` on the GPU drafted `symbols.py` in 98 s from a written contract plus the tests. **The proposal was rejected.** It did not compile because of unterminated SQL strings, and it read row indices that would produce wrong citations. It also used model fields that do not exist and set attributes on the wrong models. Its contract-key query had no parameters, and it applied no route-shape matching. The orchestrator wrote the module. The proposal is under ignored `.build/agents/symbols-*`.
+
+Final command: `bash .build/test-m1.sh` → **359 passed in 286 s**. Lint and format are clean. Two database tests had hard-coded the migration count of 2; they now derive it from `sql/`.
+
+### Limitations
+
+- The search source-type competition recorded under M5 is still open. Agents can mitigate it with `source_types: ["code"]`, and q001 shows a tool-using agent can recover the answer anyway.
+- The vendor and business-context tools are implemented and tested, but there is no real data until M7.
+- The configurations assume the default compose container name `kb-local-kb-watch-1`.
+
 ## Milestone sequence
 
 - M0: complete; package, configuration, migrations, Postgres, doctor, bootstrap and tests.
@@ -292,8 +366,8 @@ The latency gap is the WSL loopback bridge, since containers reach Postgres dire
 - M3: complete; 133 regression tests and live sync/reconcile/watch/worker checks passed.
 - M4: implemented and validated; summary/reranker retention gates reject enabling them on this corpus.
 - M5: complete; all chunkers, links graph and `kb impact` cross-language acceptance passed live.
-- **M6 (next):** MCP server with six tools and client configuration. Codex's SDK research is in `.build/agents/mcp-review.md`. It found `mcp==1.20.0` is a stable release, though not the newest, with FastMCP at `mcp.server.fastmcp`, stdio transport and official stdio-client tests. Before pinning, confirm the current release. `find_dependents` should call `grouped_dependents`, which already uses the dependents walk. Acceptance needs a real VS Code or Claude Desktop agent answering three golden questions with correct citations.
-- M7: vendor registry, context packs and staleness.
+- M6: complete; six-tool MCP server (mcp 2.3.0), Docker-hosted stdio, agent acceptance with exact citations.
+- **M7 (next):** vendor registry and PDF chunkers, `kb context-pack`, `kb-context` repo, staleness. Acceptance: the acme-pay question returns v2 docs, not v3; a merged rule loads as layer 4; changing its cited method marks it `stale`. The MCP vendor/context tools already read these shapes. Decide the search routing question (M5) before relying on agent search quality.
 
 ## Decisions to preserve
 

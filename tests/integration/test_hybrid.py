@@ -156,3 +156,42 @@ def test_split_parts_collapse_to_one_result_per_artifact(search_db, mode):
     assert len(keys) == len(set(keys))
     if mode != "keyword":  # k fills with distinct artifacts rather than sibling parts.
         assert len(keys) == 3
+
+
+@pytest.mark.parametrize("mode", ["keyword", "hybrid", "vector"])
+def test_source_type_filter_applies_in_every_mode(search_db, mode):
+    with psycopg.connect(search_db.db_url) as conn:
+        conn.execute(
+            """INSERT INTO kb_chunk
+            (chunk_id,nkey,source_type,artifact_kind,layer,repo,path,commit_sha,symbol,
+             start_line,end_line,acl_groups,content,embed_text,lexical_text,content_hash,
+             chunker_version)
+            VALUES ('doc1','doc:fixture:guide.md#Settlement','doc','section',1,'fixture',
+                    'guide.md','abc','guide.md#Settlement',1,3,ARRAY['public'],
+                    'calculate settlement guide','calculate settlement guide',
+                    'calculate settlement guide',decode('05','hex'),1)"""
+        )
+        conn.execute(
+            """INSERT INTO kb_embedding (chunk_id,embed_model,content_hash,acl_groups,embedding)
+            VALUES ('doc1',%s,decode('05','hex'),ARRAY['public'],%s::halfvec(1024))""",
+            (search_db.embed.active, str([1.0, 0.0] + [0.0] * 1022)),
+        )
+
+    def kinds(types):
+        hits = search_code(
+            search_db,
+            "calculate settlement",
+            groups=["public"],
+            mode=mode,
+            embedder=QueryVector(),
+            source_types=types,
+        )
+        return {hit.nkey.split(":", 1)[0] for hit in hits}
+
+    assert kinds(["doc"]) == {"doc"}
+    assert kinds(["code"]) == {"java"}
+    assert kinds(None) == {"doc", "java"}
+    with pytest.raises(ValueError):
+        kinds(["secrets"])
+    with pytest.raises(ValueError):
+        kinds([])

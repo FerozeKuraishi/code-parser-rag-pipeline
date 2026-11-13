@@ -9,7 +9,7 @@ from kb.embed.vectors import normalize_embeddings
 from kb.models import SearchHit
 from kb.retrieve.keywords import keyword_query
 from kb.retrieve.results import render_hits
-from kb.retrieve.vector import search_vector
+from kb.retrieve.vector import search_vector, validate_source_types
 
 
 def _search_candidates(
@@ -21,11 +21,21 @@ def _search_candidates(
     repo: str | None = None,
     k: int | None = None,
     embedder=None,
+    source_types: list[str] | None = None,
 ) -> list[SearchHit]:
     if mode not in {"hybrid", "vector", "keyword"}:
         raise ValueError("Unknown retrieval mode")
+    source_types = validate_source_types(source_types)
     if mode == "vector":
-        return search_vector(config, query, groups=groups, repo=repo, k=k, embedder=embedder)
+        return search_vector(
+            config,
+            query,
+            groups=groups,
+            repo=repo,
+            k=k,
+            embedder=embedder,
+            source_types=source_types,
+        )
     limit = config.search.final_k if k is None else k
     if not query.strip() or not 1 <= limit <= 100:
         raise ValueError("Search requires a question and k between 1 and 100")
@@ -62,6 +72,7 @@ def _search_candidates(
                     AND c.is_current AND e.content_hash=c.content_hash
                     AND (%(summaries)s OR c.layer<>2)
                     AND (%(repo)s::text IS NULL OR c.repo=%(repo)s)
+                    AND (%(types)s::text[] IS NULL OR c.source_type=ANY(%(types)s))
                 ORDER BY e.embedding <=> %(vector)s::halfvec(1024) LIMIT %(kv)s
             ), v AS (
                 SELECT chunk_id,row_number() OVER (ORDER BY distance,chunk_id) AS r
@@ -81,6 +92,7 @@ def _search_candidates(
                 ) boost ON true
                 WHERE c.is_current AND (%(repo)s::text IS NULL OR c.repo=%(repo)s)
                     AND (%(summaries)s OR c.layer<>2)
+                    AND (%(types)s::text[] IS NULL OR c.source_type=ANY(%(types)s))
             ), keyword_candidates AS (
                 SELECT chunk_id,symbol_rank,text_rank FROM lexical
                 WHERE matches OR symbol_rank>0
@@ -126,6 +138,7 @@ def _search_candidates(
                 "use_vector": mode == "hybrid",
                 "vector": str(vector) if vector is not None else None,
                 "repo": repo,
+                "types": source_types,
                 "kv": config.search.k_vector,
                 "kk": config.search.k_keyword,
                 "rrf": config.search.rrf_k,
@@ -136,7 +149,16 @@ def _search_candidates(
 
 
 def search_code(
-    config, query, *, groups, mode="hybrid", repo=None, k=None, embedder=None, reranker=None
+    config,
+    query,
+    *,
+    groups,
+    mode="hybrid",
+    repo=None,
+    k=None,
+    embedder=None,
+    reranker=None,
+    source_types=None,
 ):
     limit = config.search.final_k if k is None else k
     if not 1 <= limit <= 100:
@@ -149,6 +171,7 @@ def search_code(
         repo=repo,
         k=max(limit, config.rerank.top_n) if config.rerank.enabled else limit,
         embedder=embedder,
+        source_types=source_types,
     )
     if config.rerank.enabled:
         if reranker is None:
