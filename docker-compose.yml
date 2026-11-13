@@ -14,6 +14,10 @@ x-kb-app: &kb-app
     KB_GROUPS: ${KB_DOCKER_GROUPS:-public}
   volumes:
     - kb-data:/data
+    # Local repositories for `kb repo add --local`: this project (kb-corpus) read-only, and a
+    # kb-context checkout that context-pack writes branches into.
+    - .:/sources/kb-local:ro
+    - ${KB_DOCKER_CONTEXT_DIR:-./.build/docker-kb-context}:/sources/kb-context
   mem_limit: 3g
 
 services:

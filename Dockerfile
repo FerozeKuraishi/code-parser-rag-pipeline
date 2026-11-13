@@ -37,7 +37,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --uid 1000 --create-home kb \
-    && install -d -o kb -g kb /data
+    && install -d -o kb -g kb /data \
+    && git config --system --add safe.directory /sources/kb-local \
+    && git config --system --add safe.directory /sources/kb-context
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build /usr/local/bin/gitleaks /usr/local/bin/gitleaks
 COPY --from=build /opt/token-cache /opt/token-cache

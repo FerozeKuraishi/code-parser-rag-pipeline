@@ -1,6 +1,7 @@
 """Dispatch sanitized snapshot files and track transformation dependencies."""
 
 import json
+import logging
 import re
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
@@ -24,6 +25,7 @@ from kb.parse.plsql import PLSQLChunker
 from kb.parse.typescript import TypeScriptChunker
 from kb.parse.vendor import RegistryChunker, VendorChunker, vendor_parts
 
+LOG = logging.getLogger(__name__)
 CHUNKERS = (
     JavaChunker,
     TypeScriptChunker,
@@ -86,7 +88,9 @@ def repo_includes(config, repo):
     return patterns
 
 
-def snapshot_documents(snapshot, *, include=None):
+def snapshot_documents(snapshot, *, include=None, skipped=None):
+    """Decoded supported files. A file that is not valid UTF-8 is skipped and reported (path
+    only, in `skipped` and the log) instead of aborting the whole repository."""
     documents = {}
     for file in sorted(snapshot.rglob("*")):
         path = file.relative_to(snapshot).as_posix()
@@ -113,7 +117,9 @@ def snapshot_documents(snapshot, *, include=None):
                 # Classic java.util.Properties resources use ISO-8859-1.
                 documents[path] = raw.decode("iso-8859-1")
             else:
-                raise ValueError("Supported source file is not valid UTF-8") from None
+                LOG.warning("Skipping %s: not valid UTF-8", path)
+                if skipped is not None:
+                    skipped.append(path)
     return documents
 
 
