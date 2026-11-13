@@ -1,0 +1,3 @@
+{"src_key": "ts:src/app/pets/pet.service.ts#PetService.getPets", "rel": "calls_api", "dst_key": "api:GET /petclinic/api/pets", "repo": "demo", "path": "src/app/pets/pet.service.ts"}
+{"src_key": "ts:src/app/pets/pet.service.ts#PetService.getPetById", "rel": "calls_api", "dst_key": "api:GET /petclinic/api/pets/{petId}", "repo": "demo", "path": "src/app/pets/pet.service.ts"}
+{"src_key": "ts:src/app/pets/pet.service.ts#PetService.addPet", "rel": "calls_api", "dst_key": "api:POST /petclinic/api/owners/{ownerId}/pets", "repo": "demo", "path": "src/app/pets/pet.service.ts"}

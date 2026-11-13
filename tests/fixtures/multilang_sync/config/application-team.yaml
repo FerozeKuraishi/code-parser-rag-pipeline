@@ -1,0 +1,6 @@
+spring:
+  config:
+    activate:
+      on-profile: team
+owners:
+  page-size: 20

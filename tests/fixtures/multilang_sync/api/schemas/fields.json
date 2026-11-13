@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "description": "Active owners",
+  "properties": {
+    "id": {"type": "integer"},
+    "name": {"type": "string"}
+  }
+}

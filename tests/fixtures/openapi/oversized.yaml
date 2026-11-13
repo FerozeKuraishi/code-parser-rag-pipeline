@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info: {title: Structural split coverage, version: '1'}
+paths:
+  /records:
+    parameters:
+      - {name: tenant, in: header, required: true, schema: {type: string}}
+    get:
+      operationId: findRecords
+      tags: [records, search]
+      description: Return records preserving every validation rule.
+      responses:
+        '200':
+          description: Records found
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [a, b, c, d, e, f, g, h]
+                additionalProperties: false
+                properties:
+                  a: {type: string, description: First field with two  spaces., minLength: 1, maxLength: 99, pattern: '^[a-z]+$'}
+                  b: {type: integer, description: Second field, minimum: -5, maximum: 1000, multipleOf: 5}
+                  c: {type: array, description: Third field, minItems: 1, maxItems: 50, uniqueItems: true, items: {type: string}}
+                  d: {type: string, description: Fourth field, enum: [alpha, beta, gamma, delta, epsilon, zeta, eta, theta]}
+                  e: {oneOf: [{type: number, exclusiveMinimum: 0}, {type: string, format: date-time}]}
+                  f: {type: object, properties: {}, additionalProperties: true, example: {}}
+                  g: {type: array, items: {type: string}, example: []}
+                  h: {$ref: '#/components/schemas/Recursive', description: Sibling metadata survives splitting}
+components:
+  schemas:
+    Recursive:
+      type: object
+      properties:
+        next: {$ref: '#/components/schemas/Recursive'}
+        a/b~c: {type: string, description: Escaped pointer key retained}

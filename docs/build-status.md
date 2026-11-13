@@ -1,0 +1,271 @@
+# Local build status
+
+## Current milestone: M6 — MCP server (next)
+
+M0, M1, M3, M4 and M5 are complete. M5's acceptance passed live on November 12, 2026, and the details are in the M5 section below. M2 remains open on its strict recall gate: unconditional RRF does not beat vector-only on the 30-question development set, while the symbol-gated hybrid improves MRR at the same perfect recall. The MCP server (M6) and the vendor/context-pack workflow (M7) are not implemented yet.
+
+The sections below are in chronological order. Earlier sections keep the test counts from their own date.
+
+The existing WSL distro is Ubuntu 22.04.5, rather than the spec's Ubuntu 24.04. Project-managed Python 3.12.16 is installed without replacing or upgrading the distro. Docker Desktop runs the dedicated `kb-local-postgres-1` container with PostgreSQL 17.10 and pgvector 0.8.2. gitleaks 8.30.1 and uv 0.13.7 are installed under ignored `.build/tools/`.
+
+WSL uses NAT and has an existing service on port 5432. `scripts/wsl-loopback.py` bridges only WSL loopback ports 15432 (project database) and 11434 (Windows Ollama), with no firewall or WSL setting changes. It is currently running as a development helper. Restart it in a separate Ubuntu terminal when needed. The ignored `.env` selects these URLs.
+
+Local implementation workers use Ollama; the cloud orchestrator reviews and runs independent checks. Worker outputs are not acceptance evidence by themselves.
+
+## Evidence (November 11, 2026)
+
+- `bash scripts/bootstrap-wsl.sh` repeated successfully: Python already installed, locked dependencies reused, `kb version` returns 0.1.0, gitleaks returns 8.30.1.
+- `KB_TEST_DB_URL=postgresql://kb:kb@127.0.0.1:15432/kb_test KB_ALLOW_TEST_DB=1 bash scripts/kb-wsl.sh pytest tests -q`: **47 passed** (41 unit, 6 real-Postgres integration).
+- Database tests verify initialization repeatability and serialization, transaction rollback, changed/missing migration rejection, actual reader-login RLS for unset/empty/unauthorized groups, no group leakage to a fresh connection, write denial, and embedding deletion cascade.
+- Configuration and CLI tests verify override precedence, no environment mutation, budgets, supported dimensions, active-model validation, safe error output, and exit codes.
+- Doctor unit tests verify real endpoint calls via an injected HTTP transport, missing models without auto-pull, vector dimensions/numeric values/norm, complete generator responses, scanner failure, and sanitized remote errors.
+- `bash scripts/kb-wsl.sh ruff check src tests scripts/wsl-loopback.py`: clean.
+- `bash scripts/kb-wsl.sh kb init` against the development database: **Database is up to date** after the first successful migration run.
+- `bash scripts/kb-wsl.sh kb doctor --config config/smoke.local.yaml --json`: **10/10 checks passed** using the real Qwen 0.6B embedder (1024 finite dimensions) and installed Granite 3B generator.
+- Wheel and source-distribution builds succeeded. `python scripts/check-artifacts.py` verified all implementation modules and migration/config inputs are present, with no `.env`, caches, model proposals, local profiles, or generated data bundled.
+- Default spec-profile `kb doctor --json`: **10/10 checks passed** after the summary model installed and the scanner moved to Linux storage. Both required Qwen models responded.
+
+## Local worker observations
+
+The local `gpt-oss:20b` Codex smoke test succeeded. A nested coding task could not run its shell commands under the current policy; do not bypass those restrictions. The staged-proposal harness used local `gpt-oss:20b` and `granite4.2:3b` for config/doctor drafts. Independent review found invalid Pydantic validators, wrong API shapes, and assumed-success checks. Those drafts were rejected or substantially corrected; the corrected code passed the tests above. Use narrower tasks and benchmark the installed coding model before delegating large modules in M1.
+
+## M1 live acceptance evidence
+
+- Public corpus: `spring-petclinic/spring-petclinic-rest`, Apache-2.0 license inspected; branch `master`, pinned commit `a4cb2c86272265c2916023074a771463f7114104`.
+- First real ingestion: **109 Java files, 648 chunks, 648 embeddings** using local `qwen3-embedding:0.6b`.
+- Repeated real ingestion: **0 embeddings generated, 648 reused**, same commit and chunk count.
+- Largest `embed_text`: **1262 estimated tokens**, below configured `hard_max=1500`.
+- Real vector query, "Where is an owner telephone number validated?", returned the Owner class within the top 5 along with its accessors and invalid-telephone tests.
+- All five returned citations were checked against the pinned Git source and valid line ranges.
+- Stage records, sanitized snapshots, embedding cache and repo clones live under `/home/feroze/.local/share/kb-local/data`, on the WSL filesystem. Shared source remains in the E: workspace.
+- Evidence file: ignored `.build/validation/live-m1.json`; search output: `.build/validation/search-owner.json`.
+- Tests include a planted fake token passing through actual gitleaks before the counting embedder, RLS-filtered search with a real reader login, cache reuse and a failed embedding run preserving the published generation/watermark.
+
+## Runtime and worker notes
+
+Earlier scanner failures were cold starts from the Windows mount. The runtime scanner now lives in Linux storage, and dependency checks allow 20 seconds for cold starts. Default-profile `kb doctor --json` has since passed all 10 checks. `scripts/configure-runtime.py` reproduces the Linux storage setup; it preserves database settings.
+
+The local Qwen 27B coding benchmark failed during CUDA initialization and was stopped. A local Granite 8B CPU worker supplied vector and embedding-client proposals. Independent review corrected configuration lookup, client ownership and batch handling; those implementations are covered by focused tests. The drafting worker has finished and was unloaded to free memory. No model self-report was accepted as validation.
+
+M1 keeps tiny methods as separate chunks to preserve directly queryable method keys. Oversized AST children fail closed rather than being truncated; recursive handling of unusually large compound statements remains a parser extension. Summaries are deferred to M4. The source checkout and WSL distro have not been relocated.
+
+M2 now has a pinned golden question set and evaluation harness, detailed below. No background coding job is claimed by this status file.
+
+Final M1 commands: `bash scripts/kb-wsl.sh ruff check src tests scripts` (clean), and `KB_TEST_DB_URL=postgresql://kb:kb@127.0.0.1:15432/kb_test KB_ALLOW_TEST_DB=1 bash scripts/kb-wsl.sh pytest tests -q` (**87 passed**). The scan regression also verifies that a nested source file named `scan.json` is included in the scan fingerprint; only the root gate manifest is excluded.
+
+## M2 results and acceptance status
+
+The unchanged golden file contains 30 development questions labeled from the actual pinned source before comparisons. Golden/corpus hash: `75c12d982bbe117556c148708162612cdaff99b3910b80e170a0b5b94b56fee3`. Final runs 6–9 share implementation hash `8dcda78b11877ddecf91a669a761fb3b8b905e5aa352ac2c2b8698c2f425b1a7` and hold corpus publication locks for the full evaluation.
+
+| Run | Variant | Recall@10 | MRR@10 | p50 ms | p95 ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 6 | baseline-fixed | 0.900 | 0.6212 | 88 | 496 |
+| 7 | ast-vector | 1.000 | 0.8806 | 355 | 622 |
+| 8 | ast-hybrid | 0.967 | 0.7540 | 296 | 405 |
+| 9 | ast-hybrid-symbols | 1.000 | 0.9167 | 309 | 542 |
+
+The reference unconditional RRF algorithm fails the strict M2 gate. Length normalization corrected some class-outline bias but did not beat vector-only. The separate exact-symbol gate avoids harming ordinary semantic queries and improves MRR on this development set. It is available explicitly through `--mode hybrid`, with `search.keyword_gate=exact_symbol`; unconditional fusion remains reproducible with `keyword_gate=always` or the `ast-hybrid` evaluation variant. No held-out improvement or strict recall win is claimed. Broader evaluation is needed before signing off that acceptance criterion; AST vector recall already has no headroom on these 30 questions.
+
+`kb eval --check --json` completed all four variants and intentionally exited **1** with "Strict Recall@10 improvement gate not met". This is a measured quality-gate failure, separate from the automated test suite. Reports: ignored `.build/validation/eval-current.json`, detailed data-root `eval/6` through `eval/9`, and database `kb_eval_run` rows 6–9.
+
+The final regression command passed **108 tests**, including real reader-role RLS in all modes, exact-symbol priority, keyword search with no model, evaluation/corpus-lock validation, publication lock ownership, report credential/source exclusion and strict-gate exit codes. The local Granite 8B worker drafted the scorer; independent review fixed invalid-latency handling and citation-path parsing before tests were accepted.
+
+Evaluation caveats: fixed fragments receive true source-overlap credit and use exact in-memory cosine; AST variants query Postgres. AST vector/hybrid both retain M1 headers, so header ablation is not isolated. Model calls are included in per-question latency; corpus preparation is not. Bridge latency and a 30-question development set limit generalization.
+
+Remaining implementation milestones after M3: M4 summaries/reranking/re-embedding, M5 additional chunkers/links, M6 MCP, M7 vendor/context-pack workflow. The M2 quality gate remains open as documented above.
+
+## M3 implementation and validation
+
+Added `kb sync`, `kb reconcile`, `kb watch`, and `kb worker`. Ingest and update commands use a Postgres queue and support `--enqueue`. NUL-delimited Git diff parsing preserves rename paths, Unicode and embedded newlines. Normal sync parses only changed files; force pushes fall back to blob reconciliation. Unchanged methods reuse cached or database vectors, while commit and line metadata advance. Changed/deleted methods retire old vectors and dependent summaries. Per-file edges, stale layer 4 citations, file manifests and the watermark publish together.
+
+The queue commits its claim before model work and uses a session advisory lock for crash-recoverable repo ownership, in addition to the short publication transaction lock. This avoids holding a database write transaction during inference. Running jobs are reclaimable when the owning session disappears; retries are bounded to three. Concurrent enqueue deduplicates pending work while allowing a follow-up to an active job. Fetch failures do not block unrelated repos. Watch reconciles at startup and daily.
+
+Final validation: **133 tests passed in 347 seconds** via `bash .build/test-m1.sh`; lint is clean. Cases cover one changed method producing exactly one embedding, whitespace-only changes producing none, insertion preserving old hashes, deletion/summary retirement, renames, force pushes, blob repair, interruption after vector caching, citation staleness, version bumps, concurrent ownership and recovery. Integration fixtures now prefer the configured Linux scanner to avoid repeated Windows-mount cold starts.
+
+Live `kb sync --repo petclinic-rest --json` succeeded through job 1: unchanged pinned commit, **0 files parsed, 0 embeddings, 648 reused**. `kb reconcile` (job 2) and `kb watch --once` (job 3) also succeeded with zero embeddings; `kb worker --once` returned idle. The golden corpus lock remains unchanged. Incremental updates still scan the whole pinned snapshot before using changed files. No permanent watcher is started by the build. Wheel and source archive built successfully offline.
+
+The local Granite CPU worker drafted the Git diff helper. Review corrected its record parsing before applying it; tests validate behavior independently. Local worker proposals remain under ignored `.build/agents/`.
+
+## M4 implementation and measured acceptance
+
+Implemented structured Ollama generation (JSON schema, bounded output, one validation retry), source/model/prompt-keyed summary caching, layer 2 provenance and summary-only enrichment without parsing. Normal updates can maintain summaries when enabled. Source and summary embedding counts are reported separately. Retrieval excludes layer 2 by default; optional summary evaluation credits the cited source natural key.
+
+Added an optional sentence-transformers 5.1.2 CPU cross-encoder, pinned BAAI `bge-reranker-v2-m3` revision `953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e`. Bootstrap downloads safetensors artifacts separately; runtime is offline and does not trust remote code. Added queued `kb reembed --model` using published chunks, the shared vector cache and an atomic target-model load/index, preserving active-model selection and source watermarks.
+
+The first M4 regression passed **147 tests in 163 seconds**, with clean lint. A final run includes summary-hit resolution to source code with an inferred summary attached; reports omit both code and summary bodies. Integration cases prove enrichment without parsing, reuse across line shifts, only changed-source summaries regenerated, provenance round trips, group filtering with summaries, re-embedding without parsing, cache reuse and atomic failure.
+
+Live Petclinic enrichment job 4 succeeded on retry: **111 summaries generated/embedded, 648 source vectors reused, zero files parsed**, 759 total current chunks, same pinned commit. Live re-embedding job 5 succeeded with **0 model calls, 648 reused vectors** before summary publication. The final regression suite passed **151 tests in 120 seconds**, and lint is clean. An independent cloud review identified and verified fixes for scan-policy invalidation, same-SHA ACL refresh, source deduplication before result limits, summary-cache budget checks and evaluation provenance/snapshot locking.
+
+Current chunks are bound to scanner binary/config/code, parser code/version and source token budgets using a post-commit publication marker. A change forces full rescan/parse; enrich/reembed reject stale sources before model work. The old target-SHA marker is removed before publication, so a crash cannot validate rows against an older policy. Test coverage includes policy upgrade/redaction on an unchanged commit and a crash followed by policy reversion. Live job 6 established the marker with **109 files parsed, zero embeddings, all 759 vectors reused**.
+
+| Run | Variant | Recall@10 | MRR@10 | p50 ms |
+| --- | --- | ---: | ---: | ---: |
+| 16 | baseline-fixed | 0.900 | 0.6212 | 57 |
+| 17 | ast-vector | 1.000 | 0.8806 | 232 |
+| 18 | ast-hybrid | 0.967 | 0.7540 | 248 |
+| 19 | ast-hybrid-symbols | 1.000 | 0.9167 | 249 |
+| 20 | ast-hybrid-summary | 1.000 | 0.9111 | 267 |
+| 15 | ast-hybrid-rerank | 0.933 | 0.5532 | 23766 |
+
+Runs 16-20 use the reviewed source resolution/deduplication and capture actual indexed summary provenance, effective query instructions and a hash of current indexed chunks. The CPU reranker run completed the same 30 questions before those review fixes; it excludes layer 2, so summary deduplication does not change its candidate algorithm. Its earlier implementation hash lacks the new results-module hash/provenance fields; keep that comparison caveat. The outcome is clear enough to reject enabling it: lower recall/MRR and roughly 24 seconds median latency. Summary retrieval also fails the retention criterion against the symbol-gated baseline, by 0.0056 MRR. Both features remain disabled by default and available for explicit reproducible experiments. No further model tuning is required for this milestone.
+
+Reports: `.build/validation/eval-m4.json` (runs 10-15), `eval-m4-final.json` (16-20), per-run data-root artifacts, and `kb_eval_run`. Live summary/source resolution and unrelated-group denial passed in `.build/validation/live-m4-search.json`.
+
+The initial full summary call timed out during model loading. A native Windows probe also timed out, ruling out the bridge as the sole cause. Investigation found an old M0 configuration worker stuck in an unattended argument prompt, consuming about 3 GB of RAM and substantial CPU. Its exact command line identified it as this project's stale worker; it was terminated and absence verified. The worker script now rejects missing arguments immediately, verified in under a second. Generation resumed after memory was freed. The generation client now uses a bounded ten-minute cold-load timeout and ignores proxy environment settings. No global model service or driver was restarted.
+
+The project Python environment now lives under Linux `~/.local/share/kb-local/venv`, reducing mounted-drive installation/import overhead. The shared checkout is unchanged. The optional model and dependencies were explicitly bootstrapped; no runtime download path was added.
+
+The local Granite worker drafted the generation adapter. Review corrected invalid imports, configuration access, payload options, validation retries and client ownership. Focused tests were written and observed failing before applying the corrected adapter.
+
+## M5 implementation and acceptance (November 12, 2026)
+
+**Acceptance met.** With default options, `kb impact 'table:PUBLIC.OWNERS'` on the live index returns the entity, repository, controller, API operation and Angular service that depend on the table. Each result carries a citation to its pinned commit.
+
+### What was built
+
+An earlier Codex session implemented most of M5 but did not record it here. It added these chunkers, each with fixtures and tests:
+
+- TypeScript/Angular (tree-sitter)
+- OpenAPI (resolved same-file and external `$ref`s, plus an overview per API)
+- SQL DDL (sqlglot)
+- PL/SQL (ANTLR 4.13.2 grammar generated once at bootstrap and vendored with its Apache-2.0/BSD notices; parsed in a bounded subprocess with bail-on-error)
+- Terraform (tree-sitter HCL)
+- YAML/properties configuration
+- Markdown
+- Avro/JSON Schema and topic maps
+
+Codex also added Java links (`calls`, `uses_type`, `implements`, `exposes`, `reads`, Kafka and `configures`), a parser registry with cross-file dependency expansion, `kb_edge` publication, a bounded impact walk and `kb impact`. Its real-corpus parse of petclinic-rest covered 141 documents and produced 988 chunks with 0 failures. Codex left the generated-contract linker unwired, and the impact walk could not reach the Angular client.
+
+This session completed it:
+
+- **Generated-contract links.** `extract_api_links` is now wired into the registry graph stage. petclinic-rest controllers implement generated `OwnersApi`-style interfaces with `@Override` and carry no mapping annotations, so they bind to operations by `operationId`, with the tag giving the interface name. The contract's literal server URL adds a `route_alias` from `/petclinic/api/...` to the contract path. Contract files are recorded as dependencies of the controllers bound to them, so a contract edit re-derives an unchanged controller's `exposes` edge.
+- **TypeScript chunker v2.** URL resolution now follows relative named imports to exported `const` strings and flat string-valued object literals, which covers the Angular `environment.REST_API_URL` pattern. It also resolves method-local `const` URLs and treats argument-derived locals (`const ownerId = pet.owner.id`) as path variables. Some cases are never resolved:
+  - Shadowed names
+  - Mutated bindings (in the importing file or the module)
+  - `let` URLs
+  - Spread or computed objects
+  - Imports that escape the repository
+
+  Consulted modules become dependencies even when missing. The scope analysis lives in the new `src/kb/parse/ts_scope.py`.
+- **Impact semantics.**
+  - **Dependents by default.** Each relationship is followed against its dependency arrow: `configures`, `exposes`, `produces` and `schema_of` flow forward; everything else, including child-to-parent `contains`, flows backward. `--direction both` keeps the spec's undirected walk.
+  - **Route shapes.** API keys that differ only in template names (`{typeId}` versus `{petTypeId}`) are the same node, as OpenAPI defines.
+  - **Results.** Hits are deduplicated by citation. The CLI gained `--limit` (default and maximum 500) and prints a stderr warning when the cap is reached, so truncation is never silent.
+- **Goldens and versions.** Golden `chunks.jsonl`/`edges.jsonl` files now exist for TypeScript, DDL, Markdown and Avro, the chunkers that lacked them. Regenerate them deliberately with `python tests/unit/test_goldens.py --write`. The graph transformation version and the TypeScript chunker version are both now 2.
+
+### Why the walk is directional
+
+On the live index, the undirected walk from the owners table reached 279 new nodes at depth 4 alone and hit 500 results before depth 5. It spreads into everything `Owner` itself uses. The Angular client sits at depth 6, so it was silently cut by the old fixed cap of 200.
+
+The dependents walk returns 393 deduplicated results, which is the complete set. It still includes about 145 test methods and the pet/visit APIs. Those are genuine transitive dependents, because `Pet` embeds `Owner`. `--rels` narrows the walk when needed.
+
+### Local worker
+
+The local `qwen2.5-coder:14b` worker drafted `ts_scope.py` in 149 s from a written contract and 21 contract tests. The run used the GPU (`-GpuLayers 99`) because it was idle at 1.2 of 16 GB; the README's documented default is CPU.
+
+**The proposal was rejected.** Problems found in review:
+
+- It did not compile (an unterminated `'\'` string).
+- It treated the anonymous `const` token as a named identifier.
+- It read the nonexistent fields `named_imports` and `type`.
+- It referenced an undefined `data`, called `.count()` on a set, and ignored spread and shorthand rejection.
+
+The orchestrator wrote the module after probing the actual grammar shapes, and all 21 contract tests pass. The registry, graph and CLI changes were orchestrator integration work. The proposal is under ignored `.build/agents/ts-scope-*`.
+
+### Live evidence
+
+| Step | Result |
+| --- | --- |
+| `kb ingest --repo petclinic-rest`, job 7, pinned `a4cb2c8` | 137 files, 1,099 chunks; **340 embedded** (exactly the new non-Java chunks), 759 reused, 0 retired |
+| `kb repo add` + `kb ingest --repo petclinic-angular`, job 8, commit `306b4dff711a3633ea512eb6e02ad783059a2aeb` | 9 files, 47 chunks, 47 embedded, 6 s |
+| Edge counts | rest: `uses_type` 648, `contains` 541, `calls` 453, `implements` 49, `route_alias` 37, `exposes` 36, `references` 18, `reads` 8; angular: `contains` 39, `calls_api` 30 |
+| Link precision | **30/30** Angular `calls_api` targets resolve through `route_alias` and route shape to indexed OpenAPI operations; 0 unmatched |
+| `kb impact 'table:PUBLIC.OWNERS'`, default options, 3.1 s | 393 results, no cap warning |
+| `kb impact ... --as nobody` | 0 rows |
+
+Required artifacts in that `kb impact` result:
+
+| Required artifact | Depth | Reached via | Natural key |
+| --- | ---: | --- | --- |
+| Entity | 1 | `reads` | `java:org.springframework.samples.petclinic.model.Owner` |
+| Repository | 3 | `contains` | `java:…petclinic.repository.OwnerRepository` |
+| Controller | 3 | `calls` | `java:…rest.controller.v1.OwnerRestControllerV1#getOwner(Integer)` |
+| API operation | 4 | `exposes` | `api:GET /owners/{ownerId}` |
+| Angular service | 6 | `calls_api` | `ts:src/app/owners/owner.service.ts#OwnerService.getOwnerById` (cited at `petclinic-angular@306b4df…`) |
+
+Evidence is in ignored `.build/validation/live-m5-*.json`, and the summary is in `live-m5-acceptance.json`.
+
+### Tests
+
+New tests cover:
+
+- The scope helpers
+- Import, alias, shadowing and mutation cases on a real-shaped Angular service
+- Route-shape identity
+- A cross-repository impact path with a generated controller, server alias and differently named parameters, including direction checks: `PETS` (foreign key) is a dependent; a helper the service calls is not; the client never reaches the table in dependents mode
+- Incremental sync of an `environment.ts` edit, which re-parses only the environment and service files, with **0 embeddings** and the updated `calls_api` target
+- Incremental sync of a contract `operationId` rename, which re-parses the unchanged controller and drops its stale `exposes` edge
+- CLI option passing and sanitized errors
+- Golden outputs
+- Split-part collapsing in all three search modes
+
+Final command: `bash .build/test-m1.sh` → **346 passed in 222 s**, up from 292 at the start of this session. `ruff check` and `ruff format --check` are clean. Applying the formatter reflowed Codex's unformatted M5 files; no behavior changed.
+
+### Retrieval after the M5 index change: measured regression, decision needed
+
+The same pinned commit now indexes 340 non-Java chunks beside the Java code. The 30-question golden set was labeled when only Java was indexed. Re-running it shows a regression:
+
+| Variant | M4 run | Recall@10 | MRR@10 | Post-M5 run | Recall@10 | MRR@10 | After part collapse | Recall@10 | MRR@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ast-vector | 17 | 1.000 | 0.8806 | 21 | 0.967 | 0.8056 | 23 | 0.967 | 0.8083 |
+| ast-hybrid-symbols | 19 | 1.000 | 0.9167 | 22 | 0.967 | 0.8417 | 24 | 0.967 | 0.8444 |
+
+All four changed questions are `find_code` questions. In each, newly indexed OpenAPI operations or message-bundle keys now outrank the Java answer:
+
+| Question | Rank change | What now outranks the Java answer |
+| --- | --- | --- |
+| q001 | 6 → beyond 10 | `GET /owners/{ownerId}` |
+| q006 | 1 → 3 | `GET/POST /specialties` |
+| q009 | 1 → 3 | `notFound` in `messages.properties` and `messages_de.properties` |
+| q011 | 1 → 3 | `GET /v2/owners`, `GET /owners` |
+
+**Defect fixed:** split parts of one artifact counted as separate results. One operation was stored as 11 parts and occupied several top-10 slots. Vector, keyword and hybrid search now return one result per `(repo, path, nkey)`, keeping the best part. Vector search fetches four times `k` candidates so collapsing still fills `k`. A failing test was written first and now passes. This gave runs 23 and 24 in the table.
+
+**Still open, and not tuned on the development set:** different source types compete for the same question. Some API hits are arguably correct answers (q006, q011). The options are:
+
+- Intent and source-type routing ("choosing relationships by intent" in the spec), or `search_code(source_types=...)` for code questions.
+- Relabeling golden answers that are now legitimately correct, then validating on held-out questions.
+- Message bundles could also get locale-qualified keys instead of sharing `default`.
+
+This needs a decision before M6 exposes `search_code` to agents. Evidence is in `.build/validation/eval-m5-*.json`, and the per-question reports are in data-root `eval/21` through `eval/24`.
+
+### Limitations
+
+- The Angular corpus is limited to services and environment files, a Codex scoping decision; components and templates are covered by fixtures. The Angular commit is pinned at its first fetch. The repository has no root LICENSE file; its source headers are Apache-2.0.
+- OpenAPI operation citations span the same-file component schemas resolved into the chunk (for example `L207-L2340`). A single `#Lstart-Lend` range cannot express disjoint regions.
+- Route-shape identity covers method plus segment structure. Two services exposing the same shape under the same client prefix would be conflated; this corpus has none.
+- Mutation of an imported environment object from a third file is not detected.
+- A controller records its contract dependency only when its interface currently matches an operation tag. A first operation added later for that interface is picked up by `kb reconcile` or full ingest, not by incremental sync.
+- The spec's open question on the utPLSQL parse-error rate is not yet measured. The Terraform, Oracle-DDL and utPLSQL public corpora are not yet ingested; those chunkers are validated on fixtures only.
+
+## Milestone sequence
+
+- M0: complete; package, configuration, migrations, Postgres, doctor, bootstrap and tests.
+- M1: implemented and live-validated; Java snapshot-to-vector-search pipeline and scan gate.
+- M2: implemented and tested; strict recall-improvement acceptance remains unmet.
+- M3: complete; 133 regression tests and live sync/reconcile/watch/worker checks passed.
+- M4: implemented and validated; summary/reranker retention gates reject enabling them on this corpus.
+- M5: complete; all chunkers, links graph and `kb impact` cross-language acceptance passed live.
+- **M6 (next):** MCP server with six tools and client configuration. Codex's SDK research is in `.build/agents/mcp-review.md`. It found `mcp==1.20.0` is a stable release, though not the newest, with FastMCP at `mcp.server.fastmcp`, stdio transport and official stdio-client tests. Before pinning, confirm the current release. `find_dependents` should call `grouped_dependents`, which already uses the dependents walk. Acceptance needs a real VS Code or Claude Desktop agent answering three golden questions with correct citations.
+- M7: vendor registry, context packs and staleness.
+
+## Decisions to preserve
+
+- Distinguish changed source embeddings from changed summary embeddings.
+- Do not include commit IDs or line numbers in embedding hashes.
+- Preserve literal values when normalizing whitespace for change detection.
+- Use sufficient graph depth for the complete cross-language acceptance path (table to Angular client is 6 hops).
+- Impact returns dependents by default; only `configures`, `exposes`, `produces` and `schema_of` flow forward. Never truncate silently.
+- API route identity ignores template parameter names (OpenAPI path equivalence); never guess mutated or computed client URLs.
+- Keep the optional 512-dimensional experiment separate from the 1024-dimensional production table.
+- Pin the MCP SDK and use that version's supported server API when M6 starts.

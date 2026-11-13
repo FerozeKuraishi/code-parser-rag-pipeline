@@ -1,0 +1,26 @@
+db_url: postgresql://kb:kb@localhost:5432/kb
+reader_db_url: postgresql://kb_reader:kb_reader@localhost:5432/kb
+ollama_url: http://localhost:11434
+gitleaks_path: gitleaks
+store: {kind: fs, root: ./data}
+embed:
+  active: qwen3-embedding:0.6b
+  models:
+    qwen3-embedding:0.6b:
+      provider: ollama
+      dims: 1024
+      max_tokens: 8192
+      query_instruction: Given a question about a codebase, retrieve the code or document that answers it
+    bge-m3: {provider: ollama, dims: 1024, max_tokens: 8192}
+    titan-v2:
+      provider: bedrock
+      model_id: amazon.titan-embed-text-v2:0
+      dims: 1024
+      max_tokens: 8192
+      enabled: false
+generate: {provider: ollama, model: qwen2.5-coder:14b, num_ctx: 8192, temperature: 0.1}
+rerank: {enabled: false, model: BAAI/bge-reranker-v2-m3, top_n: 40}
+chunking: {target_min: 200, target_max: 800, hard_max: 1500, summary_min_tokens: 300}
+search: {k_vector: 50, k_keyword: 50, rrf_k: 60, final_k: 12, graph_hops: 2, keyword_gate: exact_symbol}
+sync: {poll_seconds: 60, batch_threshold: 5000, retire_purge_days: 30}
+acl: {default_groups: [public]}

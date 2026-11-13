@@ -1,0 +1,21 @@
+name: kb-local
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.2-pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kb
+      POSTGRES_PASSWORD: ${KB_DB_PASSWORD:-kb}
+      POSTGRES_DB: kb
+    ports:
+      - "127.0.0.1:${KB_DB_PORT:-5432}:5432"
+    volumes:
+      - kb-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kb -d kb"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    mem_limit: 2g
+volumes:
+  kb-postgres:

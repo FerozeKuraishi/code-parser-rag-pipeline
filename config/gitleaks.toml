@@ -1,0 +1,3 @@
+title = "KB scan gate: built-in detection rules"
+[extend]
+useDefault = true

@@ -1,0 +1,11 @@
+openapi: 3.0.3
+info: {title: Owners, version: '1'}
+servers:
+  - url: http://localhost:9966/petclinic/api
+paths:
+  /owners/{ownerId}:
+    get:
+      operationId: getOwner
+      tags: [owners]
+      responses:
+        '200': {description: Owner}

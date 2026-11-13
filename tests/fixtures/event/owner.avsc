@@ -1,0 +1,9 @@
+{
+  "type": "record",
+  "namespace": "demo",
+  "name": "OwnerChanged",
+  "fields": [
+    {"name": "ownerId", "type": "long"},
+    {"name": "telephone", "type": "string"}
+  ]
+}

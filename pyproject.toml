@@ -1,0 +1,73 @@
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kb-local"
+version = "0.1.0"
+description = "Local structure-aware code knowledge base"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "httpx>=0.28,<1",
+  "packaging>=24,<27",
+  "psycopg[binary]>=3.2,<4",
+  "pydantic>=2.10,<3",
+  "python-dotenv>=1.0,<2",
+  "PyYAML>=6.0.2,<7",
+  "typer>=0.15,<1",
+  "tree-sitter-language-pack==0.10.0",
+  "tiktoken>=0.9,<1",
+  "filelock>=3.16,<4",
+  "sqlglot==27.29.0",
+  "ruamel.yaml==0.18.16",
+  "jsonref==1.1.0",
+  "antlr4-python3-runtime==4.13.2",
+  "markdown-it-py==4.0.0",
+]
+
+[project.scripts]
+kb = "kb.cli:app"
+
+[project.optional-dependencies]
+rerank = ["sentence-transformers==5.1.2", "torch==2.8.0", "transformers==4.57.1"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[dependency-groups]
+dev = ["pytest>=8.3,<10", "ruff>=0.11,<1"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kb"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src", "/sql", "/config/kb.yaml", "/config/gitleaks.toml", "/corpus/repos.yaml",
+  "/scripts", "/tests", "/spec", "/docs", "/eval",
+  "/README.md", "/pyproject.toml", "/.python-version", "/.env.example",
+  "/docker-compose.yml", "/uv.lock", "/AGENTS.md", "/.gitignore",
+]
+exclude = ["**/__pycache__", "**/*.pyc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "integration: requires an explicitly configured disposable Postgres database",
+  "live: requires local models or binaries",
+]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["src/kb/parse/_plsql"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+

@@ -1,0 +1,2 @@
+# Code runs in WSL: keep LF in every checkout, even with core.autocrlf=true on Windows.
+* text=auto eol=lf

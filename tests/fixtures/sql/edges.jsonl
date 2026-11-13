@@ -1,0 +1,1 @@
+{"src_key": "table:PUBLIC.PETS", "rel": "references", "dst_key": "table:PUBLIC.OWNERS", "repo": "demo", "path": "db/schema.sql"}

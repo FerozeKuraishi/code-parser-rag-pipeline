@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: owners
+features:
+  telephone-validation: true
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  application:
+    name: owners-production

@@ -1,0 +1,133 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from kb.config import Chunking
+from kb.models import Chunk
+from kb.parse.config import ConfigChunker
+from kb.parse.java import OversizeUnitError
+
+FIXTURES = Path(__file__).parents[1] / "fixtures/config"
+
+
+def parse(text, path="application.yml"):
+    return ConfigChunker().parse("demo", path, text, "abc")[0]
+
+
+def test_yaml_profiles_source_ranges_and_reusable_chunker():
+    text = (FIXTURES / "application.yml").read_text()
+    chunker = ConfigChunker()
+    first, _ = chunker.parse("demo", "application.yml", text, "abc")
+    assert {c.nkey for c in first} == {
+        "config:demo:default:spring",
+        "config:demo:default:features",
+        "config:demo:prod:spring",
+    }
+    for chunk in first:
+        assert chunk.content == "\n".join(text.splitlines()[chunk.start_line - 1 : chunk.end_line])
+        assert "---" not in chunk.content
+    shifted, _ = chunker.parse("demo", "application.yml", "\n" + text, "new")
+    assert [(c.chunk_id, c.content_hash) for c in first] == [
+        (c.chunk_id, c.content_hash) for c in shifted
+    ]
+
+
+def test_checked_in_yaml_golden_output():
+    chunks = parse((FIXTURES / "application.yml").read_text())
+    assert chunks == [
+        Chunk.model_validate(json.loads(line))
+        for line in (FIXTURES / "chunks.jsonl").read_text().splitlines()
+    ]
+
+
+def test_yaml_preserves_literal_whitespace_type_and_comment_changes():
+    base = 'message: "keep  two spaces" # business note\nnumber: "001"\n'
+    original = {c.nkey: c for c in parse(base)}
+    assert (
+        parse(base.replace("message: ", "message:    "))[0].content_hash
+        == original["config:demo:default:message"].content_hash
+    )
+    assert (
+        parse(base.replace("keep  two", "keep two"))[0].content_hash
+        != original["config:demo:default:message"].content_hash
+    )
+    assert (
+        parse(base.replace("business note", "different business note"))[0].content_hash
+        != original["config:demo:default:message"].content_hash
+    )
+    assert (
+        parse(base.replace('"001"', "001"))[1].content_hash
+        != original["config:demo:default:number"].content_hash
+    )
+
+
+def test_filename_profile_and_flat_prefix_parts_do_not_collide():
+    chunks = parse(
+        "spring.name: owners\nserver.port: 8080\nspring.flag: true\n", "application-qa-stage.yaml"
+    )
+    assert [c.nkey for c in chunks] == [
+        "config:demo:qa-stage:spring",
+        "config:demo:qa-stage:server",
+        "config:demo:qa-stage:spring",
+    ]
+    assert len({c.chunk_id for c in chunks}) == 3
+
+
+@pytest.mark.parametrize("text", ["spring: [broken", "key: first\nkey: second\n", "- scalar\n"])
+def test_invalid_yaml_fails_with_sanitized_message(text):
+    with pytest.raises(ValueError) as exc:
+        parse(text)
+    assert "broken" not in str(exc.value) and "first" not in str(exc.value)
+
+
+def test_root_merge_without_physical_key_ranges_fails_explicitly():
+    with pytest.raises(ValueError, match="Top-level YAML merge"):
+        parse("base: &base {host: local}\n<<: *base\n")
+
+
+def test_properties_profiles_escapes_continuations_and_line_shift():
+    text = (FIXTURES / "application-dev.properties").read_text()
+    chunks = parse(text, "application-dev.properties")
+    assert [c.nkey for c in chunks] == [
+        "config:demo:dev:spring",
+        "config:demo:dev:feature",
+        "config:demo:dev:escaped:group",
+    ]
+    assert chunks[0].start_line == 2 and chunks[0].end_line == 5
+    assert "line-one\\\n    line-two" in chunks[0].content
+    changed = parse(text.replace("    line-two", "\tline-two"), "application-dev.properties")
+    assert changed[0].content_hash == chunks[0].content_hash
+    shifted = parse("\n" + text, "application-dev.properties")
+    assert [(c.chunk_id, c.content_hash) for c in chunks] == [
+        (c.chunk_id, c.content_hash) for c in shifted
+    ]
+    assert (
+        parse(text.replace("keep\\ two", "keep\\ \\ two"), "application-dev.properties")[
+            0
+        ].content_hash
+        != chunks[0].content_hash
+    )
+
+
+def test_properties_unicode_escapes_and_explicit_profile():
+    escaped = parse(r"label=\u0041" + "\n", "application.properties")
+    literal = parse("label=A\n", "application.properties")
+    assert escaped[0].content_hash == literal[0].content_hash
+    profiled = parse(
+        "spring.config.activate.on-profile=prod\nserver.port=8080\n", "application.properties"
+    )
+    assert all(":prod:" in c.nkey for c in profiled)
+    with pytest.raises(ValueError, match="Invalid properties"):
+        parse(r"label=\u00xx" + "\n", "application.properties")
+
+
+def test_exclusions_and_indivisible_prefix_budget():
+    chunker = ConfigChunker(Chunking(target_min=1, target_max=5, hard_max=10))
+    assert not chunker.matches("target/application.yml")
+    assert chunker.parse("demo", "application.yml", "# Generated by fixture\na: b\n", "abc") == (
+        [],
+        [],
+    )
+    with pytest.raises(OversizeUnitError):
+        chunker.parse("demo", "application.yml", 'large: "' + "words " * 100 + '"\n', "abc")

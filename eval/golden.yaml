@@ -1,0 +1,152 @@
+# Development golden set, frozen before comparing M2 variants. No test-set claim.
+# Expected keys were checked against the pinned source, not generated model answers.
+- id: q001
+  type: find_code
+  repo: petclinic-rest
+  question: Where is an owner's telephone number constrained to a valid format?
+  expect_any: ["java:org.springframework.samples.petclinic.model.Owner"]
+- id: q002
+  type: find_code
+  repo: petclinic-rest
+  question: Which validator rejects future birth dates and pets older than fifty years?
+  expect_any: ["java:org.springframework.samples.petclinic.rest.validation.PetAgeValidator#isValid(LocalDate,ConstraintValidatorContext)"]
+- id: q003
+  type: find_code
+  repo: petclinic-rest
+  question: Where does an owner find a pet by case-insensitive name while optionally ignoring new pets?
+  expect_any: ["java:org.springframework.samples.petclinic.model.Owner#getPet(String,boolean)"]
+- id: q004
+  type: find_code
+  repo: petclinic-rest
+  question: Which operation adds a visit to a pet and also sets the visit's pet reference?
+  expect_any: ["java:org.springframework.samples.petclinic.model.Pet#addVisit(Visit)"]
+- id: q005
+  type: find_code
+  repo: petclinic-rest
+  question: How does the base entity determine whether it has not yet been persisted?
+  expect_any: ["java:org.springframework.samples.petclinic.model.BaseEntity#isNew()"]
+- id: q006
+  type: find_code
+  repo: petclinic-rest
+  question: Where is the number of a veterinarian's specialties calculated?
+  expect_any: ["java:org.springframework.samples.petclinic.model.Vet#getNrOfSpecialties()"]
+- id: q007
+  type: find_code
+  repo: petclinic-rest
+  question: Which entity method removes all specialties from a veterinarian?
+  expect_any: ["java:org.springframework.samples.petclinic.model.Vet#clearSpecialties()"]
+- id: q008
+  type: find_code
+  repo: petclinic-rest
+  question: Where is a named role created and added to a user's role collection?
+  expect_any: ["java:org.springframework.samples.petclinic.model.User#addRole(String)"]
+- id: q009
+  type: find_code
+  repo: petclinic-rest
+  question: Which service helper turns database not-found exceptions into a null result?
+  expect_any: ["java:org.springframework.samples.petclinic.service.ClinicServiceImpl#findEntityById(Supplier<T>)"]
+- id: q010
+  type: find_code
+  repo: petclinic-rest
+  question: Where does the clinic service delegate searching owners by last name to its repository?
+  expect_any: ["java:org.springframework.samples.petclinic.service.ClinicServiceImpl#findOwnerByLastName(String)"]
+- id: q011
+  type: find_code
+  repo: petclinic-rest
+  question: Which version-two REST method serves a paginated owner list with a last-name filter?
+  expect_any: ["java:org.springframework.samples.petclinic.rest.controller.v2.OwnerRestControllerV2#listOwnersPage(String,Integer,Integer)"]
+- id: q012
+  type: find_code
+  repo: petclinic-rest
+  question: Where does the JDBC owner repository iterate a list to load each owner's pets and visits?
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcOwnerRepositoryImpl#loadOwnersPetsAndVisits(List<Owner>)"]
+- id: q013
+  type: find_code
+  repo: petclinic-rest
+  question: Which JDBC helper maps a pet to SQL parameters including birth_date, type_id and owner_id?
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcPetRepositoryImpl#createPetParameterSource(Pet)"]
+- id: q014
+  type: find_code
+  repo: petclinic-rest
+  question: Where is the password encoder for basic authentication configured?
+  expect_any: ["java:org.springframework.samples.petclinic.security.BasicAuthenticationConfig#passwordEncoder()"]
+- id: q015
+  type: find_code
+  repo: petclinic-rest
+  question: Which aspect times repository calls and increments a synchronized invocation counter?
+  expect_any: ["java:org.springframework.samples.petclinic.util.CallMonitoringAspect#invoke(ProceedingJoinPoint)"]
+- id: q016
+  type: exact_name
+  repo: petclinic-rest
+  question: Where is OwnerMapper.toOwner(OwnerFieldsDto) declared?
+  expect_any: ["java:org.springframework.samples.petclinic.mapper.OwnerMapper#toOwner(OwnerFieldsDto)"]
+- id: q017
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate PetMapper.toPet(PetFieldsDto).
+  expect_any: ["java:org.springframework.samples.petclinic.mapper.PetMapper#toPet(PetFieldsDto)"]
+- id: q018
+  type: exact_name
+  repo: petclinic-rest
+  question: Find PetTypeMapper.toPetTypeFieldsDto.
+  expect_any: ["java:org.springframework.samples.petclinic.mapper.PetTypeMapper#toPetTypeFieldsDto(PetType)"]
+- id: q019
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate SpecialtyMapper.toSpecialtys.
+  expect_any: ["java:org.springframework.samples.petclinic.mapper.SpecialtyMapper#toSpecialtys(Collection<SpecialtyDto>)"]
+- id: q020
+  type: exact_name
+  repo: petclinic-rest
+  question: Where is JdbcOwnerRepositoryImpl.findByLastName(String, Pageable)?
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcOwnerRepositoryImpl#findByLastName(String,Pageable)"]
+- id: q021
+  type: exact_name
+  repo: petclinic-rest
+  question: Find JdbcOwnerRepositoryImpl.findAll(Pageable).
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcOwnerRepositoryImpl#findAll(Pageable)"]
+- id: q022
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate CallMonitoringAspect.getCallTime.
+  expect_any: ["java:org.springframework.samples.petclinic.util.CallMonitoringAspect#getCallTime()"]
+- id: q023
+  type: exact_name
+  repo: petclinic-rest
+  question: Find EntityUtils.getById.
+  expect_any: ["java:org.springframework.samples.petclinic.util.EntityUtils#getById(Collection<T>,Class<T>,int)"]
+- id: q024
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate ClinicService.findSpecialtiesByNameIn.
+  expect_any: ["java:org.springframework.samples.petclinic.service.ClinicService#findSpecialtiesByNameIn(Set<String>)"]
+- id: q025
+  type: exact_name
+  repo: petclinic-rest
+  question: Find UserMapper.toRoleDtos.
+  expect_any: ["java:org.springframework.samples.petclinic.mapper.UserMapper#toRoleDtos(Collection<Role>)"]
+- id: q026
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate RootRestControllerV1.redirectToSwagger.
+  expect_any: ["java:org.springframework.samples.petclinic.rest.controller.v1.RootRestControllerV1#redirectToSwagger(HttpServletResponse)"]
+- id: q027
+  type: exact_name
+  repo: petclinic-rest
+  question: Find PetClinicApplication.main.
+  expect_any: ["java:org.springframework.samples.petclinic.PetClinicApplication#main(String[])"]
+- id: q028
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate SwaggerConfig.swaggerLicense.
+  expect_any: ["java:org.springframework.samples.petclinic.config.SwaggerConfig#swaggerLicense()"]
+- id: q029
+  type: exact_name
+  repo: petclinic-rest
+  question: Find Owner.getPetsInternal.
+  expect_any: ["java:org.springframework.samples.petclinic.model.Owner#getPetsInternal()"]
+- id: q030
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate VisitMapper.toVisit(VisitFieldsDto).
+  expect_any: ["java:org.springframework.samples.petclinic.mapper.VisitMapper#toVisit(VisitFieldsDto)"]

@@ -1,0 +1,15 @@
+openapi: 3.0.3
+info:
+  title: Owners directory
+  version: '1.0'
+paths:
+  /api/owners:
+    get:
+      summary: List owners
+      responses:
+        '200':
+          description: Owners directory
+          content:
+            application/json:
+              schema:
+                $ref: './schemas/owner.json'

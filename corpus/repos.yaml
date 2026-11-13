@@ -1,0 +1,17 @@
+repos:
+  - name: petclinic-rest
+    url: https://github.com/spring-petclinic/spring-petclinic-rest.git
+    branch: master
+    groups: [public]
+    license: Apache-2.0
+    license_checked: 2026-11-11
+    notes: Java/Spring, OpenAPI, DDL, configuration and Markdown; pinned commit recorded by ingestion.
+  - name: petclinic-angular
+    url: https://github.com/spring-petclinic/spring-petclinic-angular.git
+    branch: master
+    groups: [public]
+    license: Apache-2.0 source headers
+    license_checked: 2026-11-12
+    license_evidence: src/app/owners/owner.service.ts header; repository has no root LICENSE file
+    include: ["src/app/*.service.ts", "src/environments/environment*.ts"]
+    notes: Bounded source-service/config corpus for impact validation; component/template behavior uses authored fixtures. Clone is never built or executed.

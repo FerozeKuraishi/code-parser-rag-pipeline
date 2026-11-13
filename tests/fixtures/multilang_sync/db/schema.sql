@@ -1,0 +1,10 @@
+CREATE TABLE PUBLIC.owners (
+  id INTEGER PRIMARY KEY,
+  name VARCHAR(80)
+);
+
+CREATE TABLE PUBLIC.visits (
+  id INTEGER PRIMARY KEY,
+  owner_id INTEGER,
+  CONSTRAINT visits_owner_fk FOREIGN KEY (owner_id) REFERENCES PUBLIC.owners(id)
+);

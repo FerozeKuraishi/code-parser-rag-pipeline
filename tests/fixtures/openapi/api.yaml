@@ -1,0 +1,21 @@
+openapi: 3.0.3
+info: {title: Owners, version: 1.0.0}
+paths:
+  /api/owners/{ownerId}:
+    get:
+      operationId: getOwner
+      parameters:
+        - {name: ownerId, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: Owner details
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Owner'}
+components:
+  schemas:
+    Owner:
+      type: object
+      properties:
+        id: {type: integer}
+        telephone: {type: string, pattern: '^[0-9]{10}$'}
