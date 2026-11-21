@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="550" viewBox="0 0 1200 550" role="img" aria-labelledby="title desc">
+  <title id="title">Inside a code chunk: identity, source evidence, and provenance</title>
+  <desc id="desc">An illustrative Java chunk has a repository, path, language, symbol, and kind header; original method source; and separate commit, line, hash, and access metadata. The header plus source forms the embedding input. Source metadata supports citations and freshness checks.</desc>
+  <rect width="1200" height="550" rx="18" fill="#F4F8FA"/>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="40" y="46" font-size="14" font-weight="700" letter-spacing="2" fill="#31706F">ILLUSTRATIVE JAVA EXAMPLE</text>
+    <text x="40" y="87" font-size="32" font-weight="700" fill="#102B35">Inside one code chunk</text>
+    <rect x="40" y="114" width="720" height="360" rx="12" fill="#0B1C29"/>
+    <path d="M40 279H760M40 379H760" stroke="#2A4554"/>
+    <rect x="40" y="135" width="4" height="122" fill="#5EEAD4"/>
+    <rect x="40" y="298" width="4" height="62" fill="#FBBF77"/>
+    <rect x="40" y="398" width="4" height="56" fill="#9CBDEA"/>
+    <g font-family="Consolas, monospace" font-size="18">
+      <text x="62" y="147" fill="#83E8D6">Repository: card-auth</text>
+      <text x="62" y="174" fill="#CBDDE7">Path: src/main/java/com/example/LimitValidator.java</text>
+      <text x="62" y="201" fill="#CBDDE7">Language: Java</text>
+      <text x="62" y="228" fill="#CBDDE7">Symbol: com.example.LimitValidator#validate(AuthRequest)</text>
+      <text x="62" y="255" fill="#CBDDE7">Kind: method</text>
+      <text x="62" y="309" fill="#FBD09B">boolean validate(AuthRequest request) {</text>
+      <text x="62" y="336" fill="#E5EEF4">  return request.amount() &lt;= limit;</text>
+      <text x="62" y="363" fill="#FBD09B">}</text>
+      <text x="62" y="410" fill="#AECBF3">commit: a1b2c3d  |  lines: 41–43</text>
+      <text x="62" y="438" fill="#AECBF3">content_hash: &lt;digest&gt;  |  acl_groups: [public]</text>
+      <text x="62" y="460" fill="#7296A6" font-size="14">Metadata stored with the source; separate from the embedding header.</text>
+    </g>
+    <g fill="none" stroke-width="2">
+      <path d="M760 195H804" stroke="#3CBFAF"/><circle cx="807" cy="195" r="4" fill="#3CBFAF" stroke="#3CBFAF"/>
+      <path d="M760 327H804" stroke="#D79743"/><circle cx="807" cy="327" r="4" fill="#D79743" stroke="#D79743"/>
+      <path d="M760 426H804" stroke="#7196C8"/><circle cx="807" cy="426" r="4" fill="#7196C8" stroke="#7196C8"/>
+    </g>
+    <g fill="#102B35" font-size="24" font-weight="700">
+      <text x="830" y="176">Identity</text><text x="830" y="308">Evidence</text><text x="830" y="408">Freshness + access</text>
+    </g>
+    <g fill="#476575" font-size="19">
+      <text x="830" y="205">The header identifies the unit</text><text x="830" y="231">outside its original file.</text>
+      <text x="830" y="337">The method body provides</text><text x="830" y="363">implementation evidence.</text>
+      <text x="830" y="437">Citations, change detection,</text><text x="830" y="463">and caller access controls.</text>
+    </g>
+    <text x="40" y="519" font-size="18" fill="#476575">Embedding input = header + source. Search results carry the source and its exact citation.</text>
+  </g>
+</svg>

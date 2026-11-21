@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="460" viewBox="0 0 1280 460" role="img" aria-labelledby="title desc">
+  <title id="title">Code Parser / RAG Pipeline — Code becomes context.</title>
+  <desc id="desc">A local code knowledge base. Structural source units connect through a relationship graph to answers with source citations.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#0B1726"/><stop offset="1" stop-color="#102B35"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#5EEAD4"/><stop offset="1" stop-color="#A5F3FC"/>
+    </linearGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#7DD3FC" stroke-opacity=".06"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="460" rx="22" fill="url(#bg)"/>
+  <rect width="1280" height="460" rx="22" fill="url(#grid)"/>
+  <path d="M0 438 H1280" stroke="#5EEAD4" stroke-opacity=".16"/>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <rect x="54" y="52" width="8" height="20" rx="4" fill="#5EEAD4"/>
+    <text x="77" y="68" font-size="17" font-weight="700" letter-spacing="2.8" fill="#9FB8C7">CODE PARSER / RAG PIPELINE</text>
+    <text x="52" y="169" font-size="72" font-weight="750" letter-spacing="-2.4" fill="#F0F6FC">Code becomes</text>
+    <text x="52" y="247" font-size="80" font-weight="750" letter-spacing="-2.5" fill="url(#accent)">context.</text>
+    <text x="56" y="299" font-size="22" fill="#B5C8D4">A local knowledge base for code-aware agents.</text>
+    <g font-size="16" font-weight="600" fill="#D5E8ED">
+      <rect x="56" y="339" width="125" height="37" rx="18.5" fill="#173743" stroke="#31515D"/>
+      <text x="118.5" y="363" text-anchor="middle">AST-aware</text>
+      <rect x="193" y="339" width="144" height="37" rx="18.5" fill="#173743" stroke="#31515D"/>
+      <text x="265" y="363" text-anchor="middle">Local models</text>
+      <rect x="349" y="339" width="148" height="37" rx="18.5" fill="#173743" stroke="#31515D"/>
+      <text x="423" y="363" text-anchor="middle">Cited answers</text>
+    </g>
+    <g fill="none" stroke="#5EEAD4" stroke-width="2" stroke-opacity=".55">
+      <path d="M838 140 C877 140 846 218 887 218"/>
+      <path d="M838 176 C878 176 849 260 887 260"/>
+      <path d="M907 218 L965 176 L1018 227 L965 277 L907 260 L965 176"/>
+      <path d="M965 277 C965 301 1068 290 1068 313"/>
+      <path d="M1018 227 C1068 227 1068 275 1068 313"/>
+    </g>
+    <g>
+      <rect x="694" y="70" width="210" height="119" rx="12" fill="#091622" stroke="#36515F"/>
+      <circle cx="714" cy="90" r="4" fill="#FBBF77"/>
+      <circle cx="728" cy="90" r="4" fill="#5EEAD4"/>
+      <circle cx="742" cy="90" r="4" fill="#647F91"/>
+      <text x="716" y="121" font-size="18" font-weight="600" fill="#D6E5ED">Source units</text>
+      <path d="M716 140 H787 M716 152 H849 M732 164 H816" fill="none" stroke="#4F8792" stroke-width="5" stroke-linecap="round"/>
+      <path d="M716 140 H747" stroke="#5EEAD4" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <g stroke="#7DECDD" stroke-width="2">
+      <circle cx="907" cy="218" r="9" fill="#0F474C"/>
+      <circle cx="907" cy="260" r="7" fill="#0F474C"/>
+      <circle cx="965" cy="176" r="10" fill="#0F474C"/>
+      <circle cx="1018" cy="227" r="12" fill="#5EEAD4"/>
+      <circle cx="965" cy="277" r="9" fill="#0F474C"/>
+    </g>
+    <text x="1050" y="189" font-size="16" letter-spacing="1.5" fill="#9FB8C7">CONNECTED</text>
+    <text x="1050" y="213" font-size="16" letter-spacing="1.5" fill="#9FB8C7">EVIDENCE</text>
+    <rect x="929" y="313" width="288" height="82" rx="12" fill="#102432" stroke="#40706C"/>
+    <rect x="946" y="331" width="26" height="26" rx="7" fill="#5EEAD4"/>
+    <path d="M953 343 L958 348 L966 338" fill="none" stroke="#102432" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="985" y="350" font-size="20" font-weight="600" fill="#F0F6FC">Answers with citations</text>
+    <text x="947" y="377" font-size="15" font-family="Consolas, monospace" fill="#9FB8C7">repo@commit:path#L41-L78</text>
+    <text x="56" y="424" font-size="13" letter-spacing="2" fill="#7296A6">PARSE / CONNECT / RETRIEVE / CITE</text>
+  </g>
+</svg>

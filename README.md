@@ -1,250 +1,167 @@
-# Local code knowledge base
+<p align="center">
+  <img src="docs/assets/readme-hero.svg" alt="Code Parser / RAG Pipeline — Code becomes context. A local knowledge base for code-aware agents." width="100%">
+</p>
 
-Implementation of milestones M0–M7 in `spec/`: structure-aware ingestion, incremental sync, vector/keyword/hybrid search, cross-language impact, a six-tool MCP server, vendor version pinning and reviewed context packs. Python, Postgres and models run locally. The strict hybrid-recall improvement gate remains unmet; vector search remains the default, and summaries and reranking remain disabled after evaluation. Context-pack drafts require human review before merging. See `docs/build-status.md` for measured results and remaining limitations, and `docs/runbook.md` for local commands.
+<h1 align="center">Code Parser · RAG Pipeline</h1>
 
-Python runs in WSL2, Postgres in Docker Desktop, and models in Windows Ollama. The existing Ubuntu 22.04 distro is supported with managed Python 3.12; the target distro in the spec is Ubuntu 24.04.
+<p align="center">
+  Turn repositories into searchable code, connected dependencies, and evidence for AI agents.<br>
+  Built with <strong>Python · PostgreSQL / pgvector · Ollama · MCP</strong>.
+</p>
 
-For an independent workplace rebuild where this code cannot be imported, see [the reconstruction guide](docs/workplace-rebuild-guide.md). Its generated Word version is `docs/Workplace Code Knowledge Base Rebuild Guide.docx`; it includes implementation history, contracts, validation steps, and unresolved acceptance work without pipeline source code.
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-code-becomes-context">How it works</a> ·
+  <a href="docs/visual-guide.md">Visual guide</a> ·
+  <a href="#connect-your-agent">Connect your agent</a> ·
+  <a href="#measured-results">Measured results</a> ·
+  <a href="docs/usage.md">Full guide</a>
+</p>
 
-## Bootstrap
+---
 
-Run `bash scripts/bootstrap-wsl.sh` in Ubuntu. This downloads checksum-verified uv 0.13.7, gitleaks 8.30.1, Python 3.12, and the locked Python dependencies. Run `docker compose up -d --wait` from a Docker-enabled terminal. The stack is named `kb-local`, and its database binds only to localhost.
+## Ask questions that cross the codebase
 
-Pull the configured models from a Windows terminal:
+| Your question | What the knowledge base brings back |
+| :--- | :--- |
+| **“Where is this field validated?”** | Relevant source units with their symbols, commits, and line citations. |
+| **“What breaks if this table changes?”** | Dependency paths through entities, repositories, controllers, API contracts, and Angular clients. |
+| **“Which vendor API version do we use?”** | The integration registry, pinned documentation, and adapter code. |
+| **“What business rules does this domain implement?”** | Reviewed context with evidence, plus clearly labeled draft and stale items. |
 
-```powershell
+The index, embeddings, and context generation run locally. Use a local Ollama agent or connect an MCP client of your choice. A connected agent receives the source returned by its tool calls.
+
+## Built around the shape of code
+
+| 🧩 Structure | 🔗 Relationships | 📍 Evidence |
+| :--- | :--- | :--- |
+| Methods, class outlines, operations, tables, and resources become meaningful units. Large units split at syntax boundaries. | Typed links connect code, APIs, events, configuration, and data across repositories. | Results carry source citations and evidence labels; access groups control which chunks a caller can read. |
+| **🔄 Incremental updates** | **🏠 Local services** | **🧠 Agent tools** |
+| Changed chunk hashes drive re-embedding. Unchanged chunks reuse vectors; publication and the sync watermark update atomically. | Ollama handles embeddings and generation. Postgres stores chunks, vectors, and links. Bootstrap downloads are separate from runtime. | Six read-only MCP tools expose code search, symbol lookup, impact analysis, contracts, vendor integrations, and business context. |
+
+## How code becomes context
+
+![Indexing builds an evidence base from scanned source, structural units, context headers and local embeddings. Question-time tools retrieve authorized source with citations for an AI agent.](docs/assets/context-pipeline.svg)
+
+A chunk carries enough identity to make sense outside its original file. The parser creates its context header deterministically. Here is an illustrative Java chunk:
+
+![An illustrative Java chunk with an identity header, method body, and separate citation, content hash and access metadata.](docs/assets/context-anatomy.svg)
+
+Search combines semantic similarity with identifier-aware keyword retrieval when hybrid mode is selected. Symbol and graph tools add parent outlines and related units as needed. Each source result includes a citation in the form `repo@commit:path#Lstart-Lend`.
+
+**Business context has a review lifecycle.** `kb context-pack --domain D` groups domain entry points, supplies code and reviewed evidence to the local generator, and writes proposed rules to a Git branch. Citation checks flag unresolved references; a person reviews the rule itself. Merged items are ingested as reviewed context, and changes to cited code can mark them stale.
+
+| Layer | Meaning | How to use it |
+| :--- | :--- | :--- |
+| **1 · Extracted** | Parsed source and artifacts | Direct implementation evidence |
+| **2 · Inferred** | Model-generated summaries | Retrieval aid; disabled by default |
+| **3 · Draft** | Proposed business rules | Awaiting human review |
+| **4 · Reviewed** | Context ingested after merge | Reviewed guidance, with citation-based staleness tracking |
+
+**Follow the flow:** [question → evidence → answer](docs/visual-guide.md#3-retrieve-evidence-for-a-question) · [cross-language dependencies](docs/visual-guide.md#4-follow-dependencies-across-languages) · [draft → review → stale](docs/visual-guide.md#5-turn-evidence-into-reviewed-business-context) · [incremental sync](docs/visual-guide.md#6-update-only-what-changed)
+
+## What it understands
+
+| Area | Supported artifacts |
+| :--- | :--- |
+| **Application code** | Java / Spring Boot; TypeScript / Angular with templates |
+| **Contracts and events** | OpenAPI operations; Avro and JSON Schema; topic mappings |
+| **Data and infrastructure** | SQL DDL; PL/SQL; Terraform; YAML and properties |
+| **Documentation and context** | Markdown; vendor OpenAPI, Markdown and PDF tables; integration registries; reviewed business rules |
+
+Parsers use conservative static analysis. Dynamic expressions and unresolved dependencies can leave gaps. See the [original design](spec/Local%20build%20spec%20code%20knowledge%20base%20for%20AI-DLC.md), [implementation record](docs/build-status.md), and [operational details](docs/usage.md).
+
+## Quick start
+
+The Docker Desktop route runs Python and Postgres in containers and uses Ollama on the host. Start with **Git, Docker Desktop, and Ollama installed and running**. The reference workstation has 32 GB RAM and a 16 GB GPU; the 14B generator is the largest model below.
+
+**1. Clone and prepare the models** — these are bootstrap downloads.
+
+```shell
+git clone https://github.com/FerozeKuraishi/code-parser-rag-pipeline.git
+cd code-parser-rag-pipeline
 ollama pull qwen3-embedding:0.6b
 ollama pull qwen2.5-coder:14b
 ```
 
-Configuration is in `config/kb.yaml`. Copy `.env.example` to `.env` for local overrides. Relevant environment variables are `KB_DB_URL`, `KB_READER_DB_URL`, `KB_OLLAMA_URL`, `KB_GITLEAKS_PATH` and `KB_DATA_ROOT`. Environment variables take precedence over `.env`, then YAML. Paths in YAML resolve from the project root (the parent of `config/`). Bootstrap also prewarms the Java grammar and token encoding; runtime fails before fetching missing token data.
+**2. Start the stack and check it.**
 
-After bootstrap, run `python3 scripts/configure-runtime.py` in Ubuntu to put the scanner and corpus data under `~/.local/share/kb-local/`. This has been done on the current workstation. It preserves existing database settings and leaves the shared source checkout in place.
-
-### WSL NAT networking on this workstation
-
-The installed WSL distro uses NAT, so Linux localhost does not reach Windows Ollama. An existing Linux service also occupies port 5432. Run the project bridge in a separate Ubuntu terminal:
-
-```bash
-python3 scripts/wsl-loopback.py
-```
-
-The bridge binds only WSL loopback: port 15432 forwards to Windows Postgres port 5432; port 11434 forwards to Windows Ollama port 11434. It uses a fixed Windows PowerShell byte relay through WSL interop. It does not modify WSL configuration, the firewall, or existing services. Stop with Ctrl-C. The ignored local `.env` already selects these endpoints and the downloaded gitleaks binary.
-
-For integration tests on this workstation, use port **15432** in `KB_TEST_DB_URL`. If mirrored networking is enabled later, the bridge can be removed and the default localhost URLs restored. The bridge adds development overhead; do not use its latency as a retrieval benchmark.
-
-## Run
-
-From Ubuntu, in the checkout:
-
-```bash
-bash scripts/kb-wsl.sh kb init
-bash scripts/kb-wsl.sh kb doctor
-bash scripts/kb-wsl.sh kb doctor --json
-bash scripts/kb-wsl.sh pytest tests/unit -q
-```
-
-## Index and search Java
-
-```bash
-bash scripts/kb-wsl.sh kb repo add \
-  https://github.com/spring-petclinic/spring-petclinic-rest.git \
-  --name petclinic-rest --branch master --groups public
-bash scripts/kb-wsl.sh kb ingest --repo petclinic-rest --json
-bash scripts/kb-wsl.sh kb search \
-  'Where is an owner telephone number validated?' \
-  --mode vector --repo petclinic-rest --k 5
-```
-
-`kb ingest` snapshots the fetched commit rather than the working tree, drops denied files, runs gitleaks, redacts findings, verifies the scan gate, parses Java, embeds uncached chunks, and publishes one database transaction. A per-repo filesystem lock protects staging; database publication also checks the previous watermark. Model calls happen before the write transaction. Failed embeddings preserve the previous generation; retries reuse saved vectors. The clone is never built or executed.
-
-Java methods and class outlines have stable keys. Context headers omit commit IDs and line numbers, so line shifts do not invalidate embeddings. Whitespace normalization preserves string literals. Oversized methods split between AST children; a child that cannot fit fails loudly. Tiny methods currently retain individual natural keys rather than being merged. Checked-in golden chunk output makes parser changes reviewable.
-
-Search connects using `kb_reader`, sets caller groups transaction-locally, and returns commit/line citations. Select groups with `--as public` or `KB_GROUPS`; an explicitly empty group value fails closed. Vector search remains the default. The local bridge adds latency, so its timings are not an engine-performance benchmark.
-
-## Hybrid search and evaluation
-
-Incremental updates and polling use the same persistent job queue:
-
-```bash
-bash scripts/kb-wsl.sh kb sync --repo petclinic-rest --json
-bash scripts/kb-wsl.sh kb reconcile --repo petclinic-rest --json
-bash scripts/kb-wsl.sh kb sync --repo petclinic-rest --enqueue --json
-bash scripts/kb-wsl.sh kb worker --once
-bash scripts/kb-wsl.sh kb watch --once
-bash scripts/kb-wsl.sh kb watch
-```
-
-Sync parses only Git-changed files and embeds only changed chunk hashes. Reconcile compares stored blob SHAs, including after a force push. Both publish chunks, vector retirement, per-file links, stale citations and the watermark atomically. Snapshot scanning still checks the complete pinned tree; incremental parsing does not skip the secret gate. A chunker version change triggers a full parse.
-
-Ingest, sync and reconcile enqueue jobs and normally execute their job immediately. If another worker owns the repo, the command reports `queued`; run `worker` or `watch` to process it. `--enqueue` always leaves execution to a worker. Claims use `FOR UPDATE SKIP LOCKED`; a session advisory lock owns each repo while the short claim transaction commits before model work. A terminated worker releases ownership automatically, allowing immediate recovery. Each job gets at most three attempts. Only exception types are stored. Polling isolates fetch failures by repo and reconciles on startup and daily. Ctrl-C stops the worker or watcher.
-
-```bash
-bash scripts/kb-wsl.sh kb search 'OwnerMapper.toOwner' --mode hybrid --repo petclinic-rest
-bash scripts/kb-wsl.sh kb search 'telephone validation' --mode keyword --repo petclinic-rest
-bash scripts/kb-wsl.sh kb eval --json
-bash scripts/kb-wsl.sh kb eval --variant ast-hybrid-symbols --json
-bash scripts/kb-wsl.sh kb eval --check
-```
-
-Keyword queries split identifiers, drop stop words and join safe terms with OR. Exact symbols rank before general text matches; trigrams provide approximate symbol matches. Hybrid uses vector and keyword candidate lists with reciprocal rank fusion in one reader-role SQL statement. `search.keyword_gate: exact_symbol` activates lexical fusion only when an extracted identifier exactly matches a visible symbol. `always` enables unconditional fusion. Keyword-only search always searches text and requires no model call.
-
-`eval/golden.yaml` contains 30 development questions, with 15 natural-language and 15 exact-name questions. `eval/corpus-lock.yaml` pins the indexed commit. Before inference the harness checks ground truth visibility and corpus versions, then holds publication locks so all variants see the same generation. Reports record the golden and implementation hashes, model, effective settings and per-question ranked citations; they omit source bodies and credentials.
-
-The four variants are `baseline-fixed` (1000-character fragments), `ast-vector`, `ast-hybrid` (unconditional RRF with length-normalized keyword rank), and `ast-hybrid-symbols` (fusion gated by exact symbols). The baseline is isolated from production data and receives credit for actual source-symbol overlaps, even for partial methods. AST variants both retain M1 context headers; this comparison does not isolate header ablation.
-
-Measured on the frozen development set:
-
-| Variant | Recall@10 | MRR@10 |
-| --- | ---: | ---: |
-| Fixed-character baseline | 0.900 | 0.621 |
-| AST vector | 1.000 | 0.881 |
-| AST unconditional hybrid | 0.967 | 0.754 |
-| AST symbol-gated hybrid | 1.000 | 0.917 |
-
-The gated variant improves rank quality while retaining perfect recall on this set. It has been tuned on development questions, not validated on a held-out set. Unconditional RRF does not meet the spec's strict recall-improvement criterion. `kb eval --check` therefore exits **1** on this corpus, after printing the results. The gate requires unconditional `ast-hybrid` to beat both baselines on Recall@10; a tie does not pass. No default was changed to hide that result.
-
-Recall@10 here is the fraction of questions with any expected key/path in the first ten results; MRR@10 uses that first relevant rank. Query embedding latency is included, document-index preparation is excluded, and all variants warm the model first. Baseline ranking runs in memory while AST variants query Postgres through the bridge, so latency numbers should not be treated as a fair database-speed comparison. Detailed reports live under the configured data root at `eval/<run-id>/` and summaries in `kb_eval_run`.
-
-`kb init` checks migration hashes and serializes concurrent initializations. `kb doctor` probes the actual configured embedding and generation models; missing services cause a nonzero exit code. It does not pull models automatically. Logs and errors must not disclose database passwords or model inputs.
-
-An ignored `config/smoke.local.yaml` on this workstation selects the already installed `granite4.2:3b` generator while retaining the real Qwen embedding model. Run `bash scripts/kb-wsl.sh kb doctor --config config/smoke.local.yaml` for that wiring check. It does not measure summary quality or replace the spec's Qwen summary-model acceptance.
-
-## Optional summaries, reranking and model changes
-
-```bash
-bash scripts/kb-wsl.sh kb ingest --repo petclinic-rest --stage enrich --json
-bash scripts/bootstrap-reranker.sh
-bash scripts/kb-wsl.sh kb eval --variant ast-hybrid-summary --json
-bash scripts/kb-wsl.sh kb eval --variant ast-hybrid-rerank --json
-bash scripts/kb-wsl.sh kb reembed --model qwen3-embedding:0.6b --repo petclinic-rest --json
-```
-
-`--stage enrich` reads published chunks without reparsing or fetching a newer commit. Structured local generation validates a JSON schema and retries malformed output once. Summary cache keys include the source hash, model and prompt version; each layer 2 chunk stores that provenance and a timestamp. Set `generate.summaries_enabled: true` to maintain summaries during normal updates. Set `search.include_summaries: true` to retrieve them. Both defaults remain disabled until their measured rank quality is accepted. Generated summaries inherit source citations and are inferred material, never verified business rules.
-
-The optional CPU reranker uses sentence-transformers 5.1.2 and a pinned Apache-2.0 BAAI model revision. The separate bootstrap downloads its dependencies and safetensors weights; retrieval loads only local files. Set `rerank.enabled: true` after evaluation to rerank up to 40 authorized candidates. The implementation follows the official [CrossEncoder API](https://sbert.net/docs/package_reference/cross_encoder/model.html) and [Ollama structured-output API](https://github.com/ollama/ollama/blob/main/docs/api.md).
-
-`kb reembed` uses the queue and existing chunk/cache data, creates the target model's HNSW index after loading, and preserves the active model and source watermark. Only configured, enabled 1024-dimensional models are supported. A failed run publishes no partial target generation; retrying reuses cached vectors. Change `embed.active` separately when ready to query the new model.
-
-The WSL wrappers now put the Python environment at `$XDG_DATA_HOME/kb-local/venv` or `~/.local/share/kb-local/venv`; source stays in the shared checkout. Run `bash scripts/bootstrap-wsl.sh` once after pulling this change. The optional reranker bootstrap installs its extra dependencies into the same environment.
-
-## Multi-language corpus and impact
-
-M5 adds TypeScript/Angular, OpenAPI, SQL DDL, PL/SQL, Terraform, YAML/properties, Markdown and Avro/JSON Schema chunkers, plus the `kb_edge` links graph. `corpus/repos.yaml` limits the Angular corpus to its services and environment files.
-
-```bash
-bash scripts/kb-wsl.sh kb repo add https://github.com/spring-petclinic/spring-petclinic-angular.git \
-  --name petclinic-angular --branch master --groups public
-bash scripts/kb-wsl.sh kb ingest --repo petclinic-rest --json
-bash scripts/kb-wsl.sh kb ingest --repo petclinic-angular --json
-bash scripts/kb-wsl.sh kb impact 'table:PUBLIC.OWNERS'
-bash scripts/kb-wsl.sh kb impact 'table:PUBLIC.OWNERS' --rels reads,uses_type,calls,exposes,route_alias,calls_api --json
-bash scripts/kb-wsl.sh kb impact 'table:PUBLIC.OWNERS' --direction both --hops 2
-```
-
-By default, `kb impact` returns dependents: what a change to the starting key affects. It follows each relationship against its dependency arrow. For example, `Owner reads table` leads from the table to the entity, while `controller exposes api` leads from the controller to the operation. `--direction both` ignores direction, matching the spec's undirected walk. API keys that differ only in path-template names, such as `/pettypes/{typeId}` and `/pettypes/{petTypeId}`, are treated as one node, because OpenAPI defines such paths as identical. Results are sorted by depth, deduplicated by citation and capped by `--limit` (default and maximum 500). When the cap is reached, a warning appears on stderr. The walk can pass through edges whose endpoints the caller cannot see, but it returns only authorized chunks.
-
-Angular `HttpClient` calls resolve imported `environment` constants, class fields and local `const` URLs. Mutated or computed URLs are never guessed. Controllers that implement generated `*Api` interfaces bind to operations by `operationId`. The contract's literal server URL adds a `route_alias` from the client-visible path (`/petclinic/api/owners/{ownerId}`) to the contract path (`/owners/{ownerId}`).
-
-## Docker Desktop deployment
-
-The app also runs as containers beside the Postgres service, with no WSL, `uv` or loopback bridge required. Run these from PowerShell or WSL in the project folder:
-
-```bash
-docker compose --profile app up -d --build        # postgres + kb_app database + migrations + watcher
+```shell
+docker compose --profile app up -d --build
 docker compose --profile app run --rm kb doctor --json
-docker compose --profile app run --rm kb repo add https://github.com/spring-petclinic/spring-petclinic-rest.git \
-  --name petclinic-rest --branch master --groups public
-docker compose --profile app run --rm kb repo add https://github.com/spring-petclinic/spring-petclinic-angular.git \
-  --name petclinic-angular --branch master --groups public
-docker compose logs -f kb-watch                    # the watcher ingests newly registered repos
-docker compose --profile app run --rm kb search 'telephone validation' --mode hybrid
-docker compose --profile app run --rm kb impact 'table:PUBLIC.OWNERS' --json
 ```
 
-- **Isolation.** The containers use their own database (`kb_app`, created on first start in the same Postgres container) and a `kb-data` volume. They never share clones, caches or index rows with the WSL setup, so both can run at once. Plain `docker compose up -d` still starts only Postgres.
-- **Models.** Containers reach the Windows Ollama at `host.docker.internal:11434`; override it with `KB_DOCKER_OLLAMA_URL`. The caller groups default to `public`; override them with `KB_DOCKER_GROUPS`.
-- **Image contents.** The image (`kb-local-app:0.1.0`) is built from `uv.lock` with the pinned gitleaks release and token encoding, verified by checksum at build time. It runs as a non-root user and makes no bootstrap downloads at runtime. The optional reranker is not included.
-- **Commits.** Registration clones the current branch head, so the container index can be newer than the WSL index's pinned commit. `kb eval` in the container refuses to run when its corpus lock does not match.
-- **Reset.** `docker compose --profile app down` stops the app. Adding `-v` also deletes both volumes, **including the WSL setup's Postgres data**, so to reset only the app, drop the `kb_app` database and the `kb-local_kb-data` volume instead.
+**3. Register a public repository and index it.**
 
-## Vendor docs, business context and staleness
-
-Vendor documentation lives under `vendor/<vendor>/<version>/` and is keyed `vendor:<vendor>:<version>:<doc>#<unit>`. It can be OpenAPI, PDF or Markdown. Each PDF table becomes its own chunk, and PDF citations use page numbers. An integration registry entry, `registry/<vendor>.yaml`, pins the version the adapter uses. Search then answers vendor questions only from that version, while other versions stay reachable by key. This project's `corpus/` holds the fictional acme-pay fixture: a v2 and a v3 API, a v2 error-code PDF, and a registry entry pinning v2.
-
-```bash
-bash scripts/kb-wsl.sh kb repo add --local "/mnt/e/Code Parser-RAG Pipeline" --name kb-corpus   --branch main --groups public
-bash scripts/kb-wsl.sh kb ingest --repo kb-corpus --json
+```shell
+docker compose --profile app run --rm kb repo add https://github.com/spring-petclinic/spring-petclinic-rest.git --name petclinic-rest --branch master --groups public
+docker compose --profile app run --rm kb ingest --repo petclinic-rest --json
 ```
 
-Business rules live in a separate local Git repo, `kb-context`, under `domains/<D>/business-rules/BR-<D>-<nnn>-<slug>.md`. The domain's scope is defined in `domains/<D>/domain.yaml`, which lists `repos`, `packages` and `schemas`, plus optional `entry_points` glob patterns.
+The watcher also processes registered repositories. If ingestion reports `queued`, follow `docker compose logs -f kb-watch` until it completes.
 
-```bash
-bash scripts/kb-wsl.sh kb repo add --local ~/kb-context --name kb-context --branch main --groups public
-bash scripts/kb-wsl.sh kb context-pack --domain owners          # drafts onto pack/owners/<date>
-git -C ~/kb-context diff main...pack/owners/<date>              # review
-git -C ~/kb-context merge --no-ff pack/owners/<date>            # merging = verifying
-bash scripts/kb-wsl.sh kb sync --repo kb-context                # loads merged rules as layer 4
-bash scripts/kb-wsl.sh kb context-pack --domain owners --restale  # stale rules with code diffs
+**4. Ask a code question.**
+
+```shell
+docker compose --profile app run --rm kb search "Where is an owner telephone number validated?" --repo petclinic-rest --mode vector --k 5
 ```
 
-- **Drafting.** The local generator writes the drafts using the spec's `rules-v1` prompt and a validated JSON schema. A rule whose citations don't resolve moves to `open-questions.md`.
-- **Access.** Evidence is read with the context repo's own access groups, so a pack never exposes code that its readers could not already see.
-- **Verification.** Only the `main` branch is ingested. A merged rule becomes `verified`, and its reviewer is the author of the merge commit.
-- **Staleness.** When any cited symbol's content changes, the rule becomes `stale`. It returns to `verified` when a reviewer updates the citation and merges again.
+Try `--mode hybrid` or `--mode keyword` to compare retrieval. To explore cross-language impact, add and ingest the Angular repository using the [full guide](docs/usage.md#multi-language-corpus-and-impact), then run:
 
-## MCP server for VS Code, Claude Code and Claude Desktop
-
-`kb serve-mcp` serves six read-only tools over stdio:
-
-| Tool | What it returns |
-| --- | --- |
-| `search_code` | Ranked units with citation, layer label and score; `source_types` filter, for example `["code"]` |
-| `get_symbol` | All parts of a unit, with its parent outline and inferred summary |
-| `find_dependents` | Impact results grouped by relationship |
-| `get_api_contract` | The operation for a contract or client URL (parameter names may differ), its exposing controller and calling clients |
-| `get_vendor_integration` | Registry entry, docs, adapters and network paths; empty until M7 data exists |
-| `get_business_context` | Verified items first, drafts and stale items labelled, each with citations; empty until M7 |
-
-**Security model.** Caller groups come from the server's `KB_GROUPS`, never from a tool argument. Every lookup runs as `kb_reader` under row-level security, so missing and unauthorized keys look identical. stdout carries only the protocol. Errors reach the client as a sanitized message, and the server log records only the exception type.
-
-The checked-in client configurations run the server inside the Docker watcher container, so neither WSL nor the bridge is involved. Start the stack first with `docker compose --profile app up -d`.
-
-- **Claude Code** (CLI or the VS Code extension): `.mcp.json` at the project root. Approve the `kb` server when prompted.
-- **VS Code agent mode**: `.vscode/mcp.json`.
-- **Claude Desktop**: add the same server to `%APPDATA%\Claude\claude_desktop_config.json`:
-
-```json
-{"mcpServers": {"kb": {"command": "docker",
-  "args": ["exec", "-i", "-e", "KB_GROUPS=public", "kb-local-kb-watch-1", "kb", "serve-mcp"]}}}
+```shell
+docker compose --profile app run --rm kb impact "table:PUBLIC.OWNERS" --hops 6
 ```
 
-To use the WSL index instead, run `wsl -e bash -lc "cd '/mnt/e/Code Parser-RAG Pipeline' && bash scripts/kb-wsl.sh kb serve-mcp"`. This requires the loopback bridge.
+See [Docker configuration](docs/usage.md#docker-desktop-deployment) for model endpoints and data volumes, or use the [WSL bootstrap](docs/usage.md#bootstrap).
 
-**Fully local agent.** A local Ollama model can answer questions through the same tools, with no cloud model involved:
+## Connect your agent
 
-```bash
-bash scripts/kb-wsl.sh python scripts/local-mcp-agent.py --model gpt-oss:20b \
-  "Which version-two REST method serves a paginated owner list with a last-name filter?"
-```
+`kb serve-mcp` exposes six read-only tools over stdio:
 
-It prints one JSON line per question: the answer, the tools called, and whether the cited string came from a tool result. On this workstation, `gpt-oss:20b` takes 2–5 minutes per question.
+| Tool | Purpose |
+| :--- | :--- |
+| `search_code` | Retrieve relevant code with scores and citations |
+| `get_symbol` | Read a full symbol, its parent outline, and available summary |
+| `find_dependents` | Follow dependencies to understand impact |
+| `get_api_contract` | Connect an operation to its controller and clients |
+| `get_vendor_integration` | Read pinned vendor docs and adapter relationships |
+| `get_business_context` | Retrieve reviewed context and labeled drafts or stale items |
 
-## Integration tests
+Start the Docker stack, then use the checked-in [.mcp.json](.mcp.json) for Claude Code or [.vscode/mcp.json](.vscode/mcp.json) for VS Code. The [agent setup guide](docs/usage.md#mcp-server-for-vs-code-claude-code-and-claude-desktop) includes Claude Desktop and a fully local Ollama agent.
 
-Create a separate empty database named `kb_test` in the local Postgres container, then explicitly opt in:
+The server fixes caller groups through `KB_GROUPS` and queries as the database reader role. Tool arguments cannot widen a caller's access.
 
-```bash
-KB_TEST_DB_URL=postgresql://kb:kb@localhost:5432/kb_test \
-KB_ALLOW_TEST_DB=1 bash scripts/kb-wsl.sh pytest tests/integration -q
-```
+## Measured results
 
-Tests create isolated schemas, apply migrations, and verify rollback, checksum protection and RLS. They refuse databases whose name does not end in `_test`. Tests do not run against the development database.
+**Recorded development-set results, November 13, 2026.** These are historical measurements on 30 questions, not a live CI status or held-out benchmark. [Full evidence and run IDs →](docs/build-status.md#frozen-retrieval-gate-remains-open)
 
-Local worker transcripts are kept under ignored `.build/agents/`. See `docs/build-status.md` for acceptance evidence and remaining work.
+| Retrieval variant | Recall@10 ↑ | MRR@10 ↑ |
+| :--- | ---: | ---: |
+| Fixed-character baseline | 0.9000 | 0.6212 |
+| AST vector | **0.9667** | 0.8083 |
+| AST unconditional hybrid | 0.9000 | 0.7097 |
+| AST symbol-gated hybrid | **0.9667** | **0.8444** |
 
-## Local implementation workers
+Recall@10 measures whether an expected answer appears in the first ten results. MRR@10 rewards placing the first expected answer nearer the top. The same recorded validation passed **392 tests**, including 75 integration cases; this documentation refresh does not rerun those tests.
 
-`scripts/local-worker.ps1` sends a bounded task file to Windows Ollama and stages a JSON proposal. It executes no model-generated commands and applies no proposed files. The orchestrator must inspect every proposal and validate allowed paths before applying changes, then run independent tests. Broad drafts from the installed general-purpose models needed substantial corrections during M0; model self-reports are not acceptance evidence.
+> [!IMPORTANT]
+> **The strict hybrid recall-improvement gate remains open.** CLI search defaults to vector mode. The MCP search tool uses hybrid mode with the configured keyword gate. Optional summaries and reranking remain disabled after evaluation; context-pack drafts still require human review. Evaluation also requires the indexed corpus to match its lock.
 
-The current worker uses CPU inference to avoid GPU contention. Select its model explicitly with `-Model`; there is no implicit model choice. A coding model must pass a small implementation benchmark before it is trusted with larger modules. Shell execution by nested local Codex workers was blocked by the environment policy, so M0 used the staged-proposal workflow.
+## Explore the project
+
+| Start here | What you will find |
+| :--- | :--- |
+| [Usage and operations](docs/usage.md) | Full setup, WSL networking, indexing, sync, evaluation, Docker, and agent commands |
+| [Visual guide](docs/visual-guide.md) | Context anatomy, retrieval sequence, dependency paths, review lifecycle, and incremental sync |
+| [Runbook](docs/runbook.md) | Resume the existing workstation setup and diagnose services |
+| [Build status](docs/build-status.md) | Milestone evidence, measurements, decisions, and open acceptance work |
+| [Reconstruction guide](docs/workplace-rebuild-guide.md) | Recreate the system independently in another environment |
+| [Design specification](spec/Local%20build%20spec%20code%20knowledge%20base%20for%20AI-DLC.md) | Architecture, contracts, and milestone acceptance criteria |
+| [Lessons learned](docs/learnings.md) | Parser, retrieval, model, and implementation findings |
+| [Configuration](config/kb.yaml) | Model choices, chunk budgets, retrieval settings, sync, and access groups |
+
+**Development:** the project uses bounded local Ollama workers for proposals, followed by orchestrator review and independent validation. See [the workflow](AGENTS.md) and [test instructions](docs/usage.md#integration-tests). Use public repositories for the local corpus; Bedrock is disabled by default.
+
+---
+
+<p align="center"><strong>Understand the code. Follow the connections. Keep the evidence.</strong></p>

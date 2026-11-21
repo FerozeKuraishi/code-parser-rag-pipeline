@@ -558,3 +558,22 @@ Offline wheel and source builds and `scripts/check-artifacts.py` passed for **71
 - API route identity ignores template parameter names (OpenAPI path equivalence); never guess mutated or computed client URLs.
 - Keep the optional 512-dimensional experiment separate from the 1024-dimensional production table.
 - Pin the MCP SDK and use that version's supported server API when M6 starts.
+
+## GitHub README and context visuals (November 21, 2026)
+
+Completed a documentation presentation milestone at the user's request. The repository overview now has a self-contained SVG banner, concise capabilities, Docker quick start, MCP tool guide, dated retrieval measurements, and explicit acceptance limits. The previous detailed README is preserved as `docs/usage.md`. Two accessible SVG diagrams explain the indexing/retrieval pipeline and code-chunk anatomy. `docs/visual-guide.md` adds Mermaid diagrams for MCP retrieval, cross-language dependencies, business-rule review/staleness, and incremental sync.
+
+Work was prepared in an isolated clone under ignored `.build/github-readme-refresh`, based on published `main` at `ae95bf0`. Existing uncommitted implementation work in the primary checkout was preserved. The published overview describes only parsers available in that base commit. No pipeline behavior, model defaults, corpus labels, quality gates, original specification, repository visibility, or credentials changed.
+
+Local Ollama participation: `scripts/local-worker.ps1` ran bounded context-prose and lifecycle-diagram tasks using `qwen2.5-coder:14b`, `-GpuLayers 99`, and `-ContextTokens 8192`. Task/proposal/envelope files are ignored `.build/readme-context-*` and `.build/readme-diagrams-*`. The orchestrator reviewed and adapted the evidence-layer and lifecycle ideas against the published source. The first proposal exceeded its requested length and overclaimed retrieval accuracy; those claims were rejected. The second needed simplification and correction of review semantics. No proposal was applied automatically, and no cloud worker substituted for the local worker.
+
+Validation and evidence:
+
+- `node .build/check-readme.cjs`: **43** relative file/heading links pass; Markdown fences and UTF-8 checks pass; measured values match recorded runs 61-64; SVGs contain accessibility text and no external assets or scripts. Evidence: ignored `.build/readme-checks.json`.
+- PowerShell XML parsing passes for all three SVG assets. All three were rasterized with the existing local Sharp package and visually inspected; no clipped text or overlapping labels was observed.
+- `gh api markdown --input .build/readme-render-request.json` and the corresponding visual-guide request successfully render through GitHub. The visual-guide response recognizes all four Mermaid blocks. Render outputs stay under ignored `.build/`.
+- `git diff --check` passes in the isolated clone. `git fetch origin main` followed by `git rev-list --left-right --count HEAD...origin/main` returned `0 0` before the documentation commit.
+- Native browser preview was unavailable: browser access host was unavailable and the native Chrome access request timed out. Full interactive GitHub layout and Mermaid layout were not visually verified; the static SVGs were independently rendered and inspected. No additional UI access was requested.
+- Pipeline tests were not rerun for documentation-only changes. The overview labels the November 13 **392-test** run and retrieval results as historical. It preserves the open strict M2 recall gate, disabled summaries/reranking, and human review requirement.
+
+Next implementation milestone: enforce explicit evaluation commit pins and restore a reproducible frozen evaluation run, then pursue held-out retrieval-quality work without weakening the strict M2 gate. This presentation update does not close that gate or verify context-pack drafts.

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="650" viewBox="0 0 1200 650" role="img" aria-labelledby="title desc">
+  <title id="title">How code becomes context: indexing and question answering</title>
+  <desc id="desc">At ingestion, a Git snapshot is scanned, parsed, given context headers, embedded locally, and published atomically to PostgreSQL. At question time, search and graph tools retrieve authorized source with citations for an AI agent.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#3CBFAF"/></marker>
+  </defs>
+  <rect width="1200" height="650" rx="18" fill="#F4F8FA"/>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="40" y="48" font-size="14" font-weight="700" letter-spacing="2" fill="#31706F">THE CONTEXT PIPELINE</text>
+    <text x="40" y="89" font-size="32" font-weight="700" fill="#102B35">From repository to grounded answers</text>
+    <text x="40" y="128" font-size="16" font-weight="700" fill="#476575">01 / BUILD THE INDEX</text>
+    <g fill="none" stroke="#3CBFAF" stroke-width="2.5" marker-end="url(#arrow)">
+      <path d="M240 205H266"/><path d="M470 205H496"/><path d="M700 205H726"/><path d="M930 205H956"/>
+      <path d="M1060 265V306H987"/>
+      <path d="M480 362V464"/>
+      <path d="M280 514H321"/><path d="M630 514H671"/><path d="M920 514H961"/>
+    </g>
+    <g>
+      <rect x="40" y="150" width="200" height="115" rx="12" fill="#FFFFFF" stroke="#CBDDE2"/>
+      <rect x="270" y="150" width="200" height="115" rx="12" fill="#FFFFFF" stroke="#CBDDE2"/>
+      <rect x="500" y="150" width="200" height="115" rx="12" fill="#FFFFFF" stroke="#CBDDE2"/>
+      <rect x="730" y="150" width="200" height="115" rx="12" fill="#FFFFFF" stroke="#CBDDE2"/>
+      <rect x="960" y="150" width="200" height="115" rx="12" fill="#E2F7F2" stroke="#65BFB0"/>
+    </g>
+    <g font-size="24" font-weight="700" fill="#102B35">
+      <text x="58" y="184">Snapshot</text><text x="288" y="184">Scan</text><text x="518" y="184">Parse</text><text x="748" y="184">Context</text><text x="978" y="184">Embed</text>
+    </g>
+    <g font-size="18" fill="#476575">
+      <text x="58" y="218">Git repository</text><text x="58" y="244">at one commit</text>
+      <text x="288" y="218">Redact secrets</text><text x="288" y="244">and exclude files</text>
+      <text x="518" y="218">Structural units</text><text x="518" y="244">and typed links</text>
+      <text x="748" y="218">Identity header</text><text x="748" y="244">plus source text</text>
+      <text x="978" y="218">Local Ollama</text><text x="978" y="244">reuse cached vectors</text>
+    </g>
+    <rect x="215" y="291" width="770" height="72" rx="12" fill="#102B35"/>
+    <text x="240" y="321" font-size="23" font-weight="700" fill="#F0F6FC">PostgreSQL + pgvector</text>
+    <text x="240" y="347" font-size="18" fill="#B9D0D9">Source · vectors · keyword index · relationships · citation metadata</text>
+    <rect x="780" y="306" width="181" height="29" rx="14.5" fill="#214C51"/>
+    <text x="870.5" y="326" text-anchor="middle" font-size="14" font-weight="600" fill="#8DEAD8">ATOMIC PUBLICATION</text>
+    <text x="40" y="421" font-size="16" font-weight="700" fill="#476575">02 / ANSWER A QUESTION</text>
+    <rect x="40" y="465" width="240" height="109" rx="12" fill="#FFFFFF" stroke="#CBDDE2"/>
+    <rect x="325" y="465" width="305" height="109" rx="12" fill="#FFFFFF" stroke="#CBDDE2"/>
+    <rect x="675" y="465" width="245" height="109" rx="12" fill="#E2F7F2" stroke="#65BFB0"/>
+    <rect x="965" y="465" width="195" height="109" rx="12" fill="#102B35"/>
+    <text x="59" y="498" font-size="23" font-weight="700" fill="#102B35">Your question</text>
+    <text x="59" y="529" font-size="18" fill="#476575">“Where is this field</text><text x="59" y="554" font-size="18" fill="#476575">validated?”</text>
+    <text x="344" y="498" font-size="23" font-weight="700" fill="#102B35">Retrieve evidence</text>
+    <text x="344" y="529" font-size="18" fill="#476575">Vector / keyword / hybrid</text><text x="344" y="554" font-size="18" fill="#476575">Symbol + graph tools</text>
+    <text x="694" y="498" font-size="23" font-weight="700" fill="#102B35">Authorized results</text>
+    <text x="694" y="529" font-size="18" fill="#476575">Source + provenance</text><text x="694" y="554" font-size="18" fill="#476575">Commit and line citations</text>
+    <text x="987" y="501" font-size="24" font-weight="700" fill="#F0F6FC">AI agent</text>
+    <text x="987" y="532" font-size="18" fill="#B9D0D9">Uses the returned</text><text x="987" y="557" font-size="18" fill="#B9D0D9">evidence to answer</text>
+    <text x="40" y="617" font-size="17" fill="#476575">Parsing and headers are deterministic. Embedding and optional generation use local models.</text>
+  </g>
+</svg>
