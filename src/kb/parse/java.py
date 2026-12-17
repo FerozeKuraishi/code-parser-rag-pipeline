@@ -57,7 +57,8 @@ def canonical_java(text: str) -> str:
 
 
 class JavaChunker:
-    version = 1
+    # v2: oversized nested blocks split at statement boundaries.
+    version = 2
 
     def __init__(self, settings: Chunking | None = None, *, branch="main", groups=None):
         self.settings = settings or Chunking()
@@ -141,6 +142,27 @@ class JavaChunker:
                 (prefix + "\n".join(p[0] for p in group) + suffix, (group[0][1], group[-1][2]))
                 for group in groups
             ]
+
+        def nested_parts(key, member, block):
+            from kb.parse.java_spans import span_lines, split_body
+
+            context = header(key, "method")
+            opening = data[member.start_byte : block.start_byte + 1].decode()
+
+            def render(payload: bytes) -> str:
+                return opening + payload.decode() + "}"
+
+            def fits(payload) -> bool:
+                return token_count(context + render(payload)) <= self.settings.hard_max
+
+            def merge_fits(payload) -> bool:
+                return token_count(context + render(payload)) <= self.settings.target_max
+
+            try:
+                spans = split_body(block, data, fits, merge_fits)
+            except OversizeUnitError as error:
+                raise OversizeUnitError(f"Indivisible Java unit exceeds hard_max: {key}") from error
+            return [(render(data[start:end]), span_lines(data, start, end)) for start, end in spans]
 
         def method_name(method, fqcn):
             name_node = method.child_by_field_name("name")
@@ -236,9 +258,11 @@ class JavaChunker:
                         (source(child), child.start_point.row + 1, child.end_point.row + 1)
                         for child in block.named_children
                     ]
-                    for part, (content, lines) in enumerate(
-                        partition(key, "method", items, prefix, "\n}"), 1
-                    ):
+                    try:
+                        parts = partition(key, "method", items, prefix, "\n}")
+                    except OversizeUnitError:
+                        parts = nested_parts(key, member, block)
+                    for part, (content, lines) in enumerate(parts, 1):
                         emit(key, "method", content, member, part, parent, lines)
 
         def error_bytes(node):

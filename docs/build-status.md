@@ -862,3 +862,43 @@ All proposals ran on local `qwen2.5-coder:14b` (`-GpuLayers 99`, 8,192 context) 
 ## GitHub wiki published (December 16, 2026)
 
 Published the [architecture wiki](architecture-wiki.md) to the repository's GitHub wiki: `Home`, `Architecture-Blueprint` (same content) and `_Sidebar`, wiki commit `5e60800` on top of GitHub's placeholder first page. The pages are `docs/architecture-wiki.md` with links rewritten to absolute GitHub URLs; content was checked identical apart from those links. All seven SVGs load from `main` (HTTP 200), and both live pages render all seven images. An earlier agent had staged and committed the pages locally, but the push failed because GitHub provisions `.wiki.git` only after the first page is saved in the web UI. Staging remains in ignored `.build/github-wiki-stage/`.
+
+## Parser plan milestone 2: oversized nested Java blocks (December 17, 2026)
+
+Completed the second milestone of the [parser improvement plan](parser-improvement-plan.md). A Java method whose oversized body sits inside one `if`, loop, `try` or `switch` block now splits at statement boundaries instead of raising `OversizeUnitError`. A preparation subagent reproduced the defect and wrote the worker contracts; all test and implementation code came from local Ollama workers, reviewed and checked by the orchestrator.
+
+### What changed
+
+- **`src/kb/parse/java_spans.py`** (new): `split_body(block, data, fits, merge_fits)` builds a statement-only syntax tree for the method body (blocks, `if`/`else`, loops, `try`/`catch`/`finally`, `switch` groups and rules, labels) and hands it to the shared `partition_syntax`. Conditions, headers, braces and separate-line comments are never split points, so they travel with the next statement; a comment on the same line as a statement stays with it. `span_lines` cites the first and last non-blank line of each part.
+- **`src/kb/parse/java.py`**: the existing direct-child `partition()` still runs first. Only when it raises does the new `nested_parts` fallback run. Each fallback part is the original signature through `{`, an exact slice of the body, and `}`; both budget checks count the context header, exactly as `emit()` does. A single statement that cannot fit (for example a giant literal) still raises, naming only the key. `JavaChunker.version` 1 → 2 (registry version 25).
+- **Tests**: `tests/unit/test_java_nested.py` (9 tests) and the authored fixture `tests/fixtures/java/Nested.java` (Unicode, block and line comments, a nested `for`, `if`/`else`). `tests/fixtures/java/chunks.jsonl` regenerated: the only change is `chunker_version` 1 → 2 on all six rows.
+
+### Evidence
+
+- Repro (prep subagent, `.build/parser-plan/m2/repro.log`): at `target_max=80`, `hard_max=180`, 80 flat statements gave 7 parts; the same statements inside `if`, `for` or `if/else` raised `OversizeUnitError`.
+- Before: `pytest tests/unit/test_java_nested.py` → **6 failed, 3 passed**. Four chunker tests raised `OversizeUnitError`, two helper tests could not import `java_spans`. The three passing tests (fixture match, unchanged flat split, giant literal still raises) guard existing behaviour (`logs/tests-before.log`).
+- After: **9 passed**. Payloads join back to the exact body interior; every statement appears once and in order; each part cites its own lines; ids and hashes survive a blank line above the class; at the configured 1,500-token ceiling a 600-statement nested method splits with every part in budget (`logs/tests-after.log`).
+- Regressions: `test_java`, `test_java_contracts`, `test_structural_chunker`, `test_sync` pass after the golden regeneration.
+- Real code: all **218** Java files in both stored `petclinic-rest` snapshots (`a4cb2c8`, `0515ec8`) produce identical chunk ids, keys, parts, lines, content and hashes under the old and new chunker (`logs/real-corpus-compare.log`).
+- Full suite: `KB_TEST_DB_URL=postgresql://kb:kb@127.0.0.1:15432/kb_test bash scripts/test-wsl.sh` → **603 passed in 434.87 s** (594 plus the 9 new tests). Evidence: `.build/validation/m2-java-nested-full-suite.log`.
+- `ruff check`, `ruff format --check` (157 files) and `git diff --check`: clean.
+- WSL runtime: all six repositories re-ingested under registry 25 with **0 new embeddings**; a second sync parsed 0 files and embedded 0 (`logs/wsl-sync-1.log`, `wsl-sync-2.log`).
+- Docker runtime: image `sha256:eb57768…56ed` built; `kb-migrate` reported the database up to date; only `kb-watch` restarted (0 restarts since). Startup jobs re-derived all five `kb_app` repositories under registry 25 with **0 new embeddings**; a second `kb reconcile` parsed and embedded nothing; `kb doctor --json` **10/10**.
+
+### Local Ollama worker record
+
+All proposals ran on local `qwen2.5-coder:14b` (`-GpuLayers 99`, 8,192 context). Tasks, proposals, envelopes and logs are under ignored `.build/parser-plan/m2/`.
+
+| Task | Attempt | Outcome |
+| --- | --- | --- |
+| `java-tests` | 1 (66 s) | Rejected: corrupted regex (`-?×+` for `-?\d+`); `+ [...]` continuation lines outside parentheses made a broken list and a unary-plus `TypeError`; weakened "exactly one span" to "somewhere"; `zip` hid a chunk-count change. |
+| `java-tests` | 2 (62 s) | **Accepted** after review. Fixed all four; the regex came back as `-??\d+` (correct but odd), which the orchestrator changed to `-?\d+`. Module docstring and `strict=True` on `zip` added for lint. |
+| `java-spans` | 1 (33 s) | **Accepted**: matched the contract rule for rule; only the required module docstring added. Both direct helper tests passed on first run. |
+| `java-wire` | 1 (19 s) | **Accepted**: returned the three edited excerpts (not a diff), applied after checking each original excerpt occurs exactly once; one over-long inline comment dropped. |
+
+### Limits and next milestone
+
+- Still raising when oversized, by design or scope: lambda and anonymous-class bodies, `switch` used as an expression inside another statement, static initializers (no `body` field), and a standalone comment too large to share a part with the following statement.
+- `scripts/parser-tasks.psd1` still describes `java-wire` as a unified diff; the reviewed task file asked for edited excerpts instead.
+
+**Next milestone:** parser plan milestone 3, freezing an independently labeled held-out evaluation set (`holdout-tests` → `holdout-check` → independent labeling).

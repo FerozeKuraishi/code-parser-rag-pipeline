@@ -120,7 +120,6 @@ Embedder, generator, object store and reranker sit behind swappable interfaces. 
 ## Not done yet
 
 - The search acceptance bar above.
-- Java methods whose oversized body sits inside a single `if` or loop block. These currently raise an error instead of splitting; the fix is in progress.
 - Call and import resolution for Kotlin and JavaScript.
 - SQLite virtual tables, and some other `CREATE` forms.
 - S3 storage, Bedrock generation and any AWS deployment.

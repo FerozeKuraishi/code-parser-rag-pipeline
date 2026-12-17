@@ -2,7 +2,7 @@
 
 **Start with graph consistency.** An incremental update should give the same answer to “what depends on this method?” as a clean ingest of the same Git commit. The next priority is keeping large Java methods searchable. Then freeze an independent benchmark before changing search ranking.
 
-This is a proposed sequence for the working tree after [revision R3](build-status.md#revision-r3-commit-pinning-retrievalgraphscan-hardening-and-cloud-ready-boundaries-november-27-2026). R3's next planned task was a held-out evaluation. Two reproducible parser issues move ahead of it here. Each row is a separate milestone. Milestone 1 is complete (December 16, 2026; see [build status](build-status.md#parser-plan-milestone-1-graph-refresh-during-sync-december-16-2026)); milestones 2–4 are not started.
+This is a proposed sequence for the working tree after [revision R3](build-status.md#revision-r3-commit-pinning-retrievalgraphscan-hardening-and-cloud-ready-boundaries-november-27-2026). R3's next planned task was a held-out evaluation. Two reproducible parser issues move ahead of it here. Each row is a separate milestone. Milestones 1 and 2 are complete (see [build status](build-status.md#parser-plan-milestone-1-graph-refresh-during-sync-december-16-2026) and [milestone 2](build-status.md#parser-plan-milestone-2-oversized-nested-java-blocks-december-17-2026)); milestones 3–4 are not started.
 
 | Order | Improvement | Local tasks in order | Evidence needed to finish |
 | --- | --- | --- | --- |

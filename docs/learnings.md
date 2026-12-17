@@ -185,3 +185,10 @@ Final review caught a cross-file exclusion bug after the first 450-test pass: ge
 - **Prove equivalence on a real repository, offline.** Removing the most-called Java file in pinned Petclinic would have left 201 stale edges; with 17 refreshed callers the incremental edge set equalled a full re-derivation, at 0.55 s of helper time.
 - **Ask small models for edited blocks, not diffs.** `qwen2.5-coder:14b` invented unified-diff context and modules, but reproduced a supplied excerpt with exactly the requested edits. A concrete rejection note (`yield` returned a generator; tests failed) fixed the helper on the next try.
 - **Unique test basenames.** Without package `__init__` files, two test modules named `test_graph_refresh.py` in `unit/` and `integration/` break collection for the whole suite.
+
+## Parser plan milestone 2: nested Java blocks (December 17)
+
+- **Fall back only where the old path fails.** Wrapping just the existing `partition()` call keeps every previously supported method byte-identical: 218 real Petclinic files produced the same ids, lines and hashes, and the golden changed only its version field. Version bumps then cost a re-ingest with zero new embeddings.
+- **Choose split points, let gaps travel.** The shared splitter glues any text between children to the next child, so making only statements into children keeps `if (...) {`, `} else {` and loop headers attached to real code without special cases.
+- **A contract that is almost code gets code back.** With exact names, per-node rules and the shared splitter's semantics quoted, `qwen2.5-coder:14b` produced an accepted helper on the first attempt in 33 s. The test task still came back with a corrupted regular expression — the third time this model has damaged a regex — so check every regex in a worker proposal by eye.
+- **Run a parallel prep agent for the contract, not the code.** A read-only subagent reproduced the defect, verified grammar node types and simulated the design before any worker ran, which is why every expected number in the tests task was achievable.
