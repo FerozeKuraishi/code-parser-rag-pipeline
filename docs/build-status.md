@@ -858,3 +858,7 @@ All proposals ran on local `qwen2.5-coder:14b` (`-GpuLayers 99`, 8,192 context) 
 - The worker run left the WSL loopback bridge stale (TCP accepted, Postgres handshake dropped); restarting `scripts/wsl-loopback.py` fixed it, as recorded in R3.
 
 **Next milestone:** parser plan milestone 2, splitting oversized nested Java blocks at statement boundaries (`java-tests` → `java-spans` → `java-wire`).
+
+## GitHub wiki published (December 16, 2026)
+
+Published the [architecture wiki](architecture-wiki.md) to the repository's GitHub wiki: `Home`, `Architecture-Blueprint` (same content) and `_Sidebar`, wiki commit `5e60800` on top of GitHub's placeholder first page. The pages are `docs/architecture-wiki.md` with links rewritten to absolute GitHub URLs; content was checked identical apart from those links. All seven SVGs load from `main` (HTTP 200), and both live pages render all seven images. An earlier agent had staged and committed the pages locally, but the push failed because GitHub provisions `.wiki.git` only after the first page is saved in the web UI. Staging remains in ignored `.build/github-wiki-stage/`.
