@@ -25,22 +25,35 @@ class CrossEncoderReranker:
                 ) from None
             if manifest != {"model": config.rerank.model, "revision": REVISION}:
                 raise ValueError("Reranker artifact manifest does not match the pinned model")
+            import torch
             from sentence_transformers import CrossEncoder
 
+            requested = getattr(config.rerank, "device", "cpu")
+            actual_device = (
+                "cuda"
+                if requested == "auto" and torch.cuda.is_available()
+                else ("cpu" if requested == "auto" else requested)
+            )
+            max_len = getattr(config.rerank, "max_length", 1024)
             model = CrossEncoder(
                 str(directory),
-                device="cpu",
+                device=actual_device,
                 local_files_only=True,
                 trust_remote_code=False,
-                max_length=8192,
+                max_length=max_len,
             )
+            self._batch_size = 16 if actual_device == "cuda" else 4
+        else:
+            self._batch_size = 4
         self.model = model
 
     def rerank(self, query, hits):
         if not hits:
             return []
         pairs = [(query, hit.nkey + "\n" + hit.content) for hit in hits]
-        scores = self.model.predict(pairs, batch_size=4, show_progress_bar=False)
+        scores = self.model.predict(
+            pairs, batch_size=getattr(self, "_batch_size", 4), show_progress_bar=False
+        )
         scores = [float(value) for value in scores]
         if len(scores) != len(hits) or any(not math.isfinite(value) for value in scores):
             raise ValueError("Invalid reranker scores")

@@ -1,6 +1,6 @@
 # A visual guide to code context
 
-[← Repository overview](../README.md) · [Usage and operations](usage.md)
+[← Repository overview](../README.md) · [Architecture wiki](architecture-wiki.md) · [Usage and operations](usage.md)
 
 The diagrams below explain the published implementation. They separate indexing, retrieval, graph relationships, and human review so each step's role is clear.
 

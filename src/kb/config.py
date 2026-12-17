@@ -67,6 +67,8 @@ class Rerank(SettingsModel):
     model: str = "BAAI/bge-reranker-v2-m3"
     top_n: int = Field(default=40, gt=0, le=100)
     local_path: Path | None = None
+    device: Literal["cpu", "cuda", "auto"] = "cpu"
+    max_length: int = Field(default=1024, gt=0, le=8192)
 
 
 class Chunking(SettingsModel):

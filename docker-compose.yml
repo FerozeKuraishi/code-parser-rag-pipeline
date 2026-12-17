@@ -9,7 +9,7 @@ x-kb-app: &kb-app
   profiles: ["app"]
   environment:
     KB_DB_URL: postgresql://kb:${KB_DB_PASSWORD:-kb}@postgres:5432/kb_app
-    KB_READER_DB_URL: postgresql://kb_reader:kb_reader@postgres:5432/kb_app
+    KB_READER_DB_URL: postgresql://kb_reader:${KB_READER_PASSWORD:-kb_reader}@postgres:5432/kb_app
     KB_OLLAMA_URL: ${KB_DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}
     KB_GROUPS: ${KB_DOCKER_GROUPS:-public}
   volumes:

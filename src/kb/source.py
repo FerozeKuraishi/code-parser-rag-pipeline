@@ -19,6 +19,13 @@ def validate_name(name: str):
         raise ValueError("Repository name must be a short path-safe identifier")
 
 
+def validate_commit_sha(sha: str) -> str:
+    cleaned = sha.strip().lower() if isinstance(sha, str) else ""
+    if not re.fullmatch(r"[0-9a-f]{40}", cleaned):
+        raise ValueError("Commit pin must be a full 40-character hexadecimal SHA")
+    return cleaned
+
+
 def validate_url(url: str):
     parsed = urlsplit(url)
     if (
@@ -47,6 +54,7 @@ def validate_local(path: str):
 
 class SourceRepo(Protocol):
     def head(self, branch: str) -> str: ...
+    def resolve_commit(self, branch: str, sha: str) -> str: ...
     def snapshot(self, sha: str, target: Path) -> None: ...
     def files(self, sha: str) -> dict[str, str]: ...
     def is_ancestor(self, base: str, head: str) -> bool: ...
@@ -120,6 +128,22 @@ class GitSourceRepo:
             .decode()
             .strip()
         )
+
+    def resolve_commit(self, branch: str, sha: str) -> str:
+        target = validate_commit_sha(sha)
+        try:
+            self._git("cat-file", "-e", f"{target}^{{commit}}")
+            return target
+        except SourceError:
+            pass
+        self._git("check-ref-format", f"refs/heads/{branch}")
+        self._git("fetch", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
+        try:
+            self._git("cat-file", "-e", f"{target}^{{commit}}")
+            return target
+        except SourceError:
+            self._git("fetch", "origin", target)
+        return self._git("rev-parse", "--verify", f"{target}^{{commit}}").decode().strip()
 
     def snapshot(self, sha: str, target: Path):
         if not re.fullmatch(r"[0-9a-f]{40,64}", sha):

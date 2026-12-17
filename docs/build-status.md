@@ -537,6 +537,182 @@ Final document QA passed on **all 17 rendered pages** after correcting title bor
 
 Offline wheel and source builds and `scripts/check-artifacts.py` passed for **71 modules and 3 migrations**, with all public fixtures, parser notices and launch inputs and no private runtime directories. The initial rebuilt wheel is 1,281,216 bytes. The final archive rebuild after this evidence update uses `.build/handoff-package.sh`; logs and final artifact hashes are retained in `.build/validation/handoff-package-final.log` and `handoff-artifacts.json`. No new implementation changes were made after the passing full suite.
 
+## Public codebase Docker demonstration (November 13, 2026)
+
+Ran the existing installed pipeline against a newly registered public codebase: `https://github.com/spring-projects/spring-petclinic.git`, repo name `spring-petclinic-demo`, branch `main`, pinned source `500158f732419217507c7656904b8e6aa1bcc0d6`. Inspected `LICENSE.txt` (Apache-2.0). Source was parsed as data, never built or executed. No employer source, new dependencies, parser changes, or model downloads were introduced. An initial clone was interrupted by a Docker restart; registration succeeded after service recovery.
+
+- `docker exec kb-local-kb-watch-1 kb repo add ... --name spring-petclinic-demo --branch main --groups public`: succeeded.
+- Watcher job **43** claimed initial ingestion before the CLI: **94 files, 831 chunks, 831 new embeddings, 0 reused**, **34.761 s** worker execution, first attempt. Scan findings/redactions/drops were all zero.
+- Explicit `kb ingest --repo spring-petclinic-demo --json` queued job **44** while 43 held the repo. It then completed in **3.303 s**: **94 files, 831 chunks, 0 new embeddings, 831 reused**. The CLI submission time of 1.129 s is not reported as ingestion time.
+- `kb sync --repo spring-petclinic-demo --json`, job **45**: **0 files parsed, 0 new embeddings, 831 reused**, **1.499 s** including Docker/CLI startup and fetch.
+- Read-only parser audit: **94 dispatched files without exceptions**, **84 files emitting chunks**, **10 matched files with zero chunks**. The 132-file Git tree includes formats outside scope. Decoded snapshot candidates also include the generated scan manifest. Do not interpret zero exceptions as full semantic coverage.
+- Published chunks: **195 methods, 50 class outlines, 21 tables, 536 config prefixes, 17 Markdown sections, 12 HTML templates**. All layer 1. Estimated maximum embedding text **904 tokens**, below 1,500; median 55 tokens. Template chunks have source type `code`.
+- All **831 original-source citation ranges** were valid at the pinned commit. All **831 vectors have 1,024 dimensions** and matching content hashes; no missing active vectors. Stored vector values total 1,705,212 bytes, excluding table/index overhead.
+- Graph: **612 links**, **268 endpoint keys**; **251** have indexed chunks and **17** are API route references without OpenAPI operation chunks. Links by kind: uses_type 228, contains 195, calls 148, exposes 17, references 10, implements 8, reads 6. This is a static dependency map, not a runtime trace or measured link precision.
+- Production `impact(... OwnerRepository, hops=4, limit=500)`: **61 citation-bearing artifacts**, all in this new repository, **21.64 ms**, below the result bound.
+- Five source-grounded smoke questions, model warm: unfiltered vector **4/5 Hit@5, MRR .5667, median 36.70 ms**; code-filtered vector **5/5, .7500, 33.99 ms**; code-filtered symbol-gated hybrid **5/5, .7500, 42.81 ms**; code-filtered keyword **3/5, .4400, 17.28 ms**. The source filter uses the existing Python/MCP API; CLI has no source-type option. These are five functional examples, not held-out acceptance or a reliable performance distribution.
+- Independent scoring review corrected a permissive class-key prefix match: `Visit#getDescription` must not receive credit for the class annotations. Saved hits were rescored with exact equality for class keys, without rerunning searches. No M2 labels, defaults, corpus manifest or acceptance threshold changed.
+- Unrelated-group searches returned **0 hits in all three modes**. Source SHA remained unchanged after the demonstration.
+
+Confirmed runtime placement: app image `kb-local-app:0.1.0`, package `/opt/venv/lib/python3.12/site-packages/kb`; Postgres **17.10** in `kb-local-postgres-1`, extension `vector` **0.8.2** in `kb_app`, `halfvec(1024)` plus a model-specific cosine HNSW index. Data volumes are `kb-local_kb-data` and `kb-local_kb-postgres`. Ollama remains on Windows, reached at `host.docker.internal:11434`. The demonstration used Docker networking, not the WSL bridge.
+
+Human-readable report and extracted map: `docs/public-codebase-demo.md`. Ignored evidence: `.build/validation/public-demo-metrics.json`, `public-demo-ingest.json`, `public-demo-sync.json`; helper and scoring correction remain under `.build/`. Next product milestone remains M2 quality closure with held-out evidence; this small new-corpus smoke run does not close it. No full suite rerun was needed because no pipeline implementation changed.
+
+## Recall compatibility audit (November 13, 2026)
+
+At the user's request, located the private Recall server and Android repositories and ran a local, read-only compatibility audit. Checked the server's AGENTS/constitution requirements before source processing. Used committed Git snapshots and the existing secret gate, parser registry, and a separate standard-library Python AST inventory. Source bodies stayed local; no Recall implementation was imported or executed, no podcast database/data was read, no service was added or changed, no private source was embedded, and neither project was registered in the shared public index. Both source working trees remained clean. Temporary snapshots were deleted on audit completion.
+
+- Server revision `02cb2794bc90dc01df725a84b01d14324281ab7d`: **128 tracked files**, including **42 Python files** (20 production, 22 test). Local AST parsing succeeded for all 42: **171 production and 244 test functions/methods**, **5 production and 11 test classes**, **12 route decorators**, **38 production module import edges**. Existing invalid-escape warnings did not prevent parsing; no source was modified.
+- Existing pipeline coverage for the server: **68 decoded supported-format candidates**, **54 parser attempts**, **52 files emitting 211 candidate chunks**, **2 oversized HTML template failures**, **14 unmatched JSON documents**. Candidate chunks: 128 doc sections, 76 config units, 7 templates. **No Python or JavaScript implementation chunks** were produced because those extensions have no registered chunker. The per-file audit continues after errors; this is not a successful full ingestion.
+- Android revision `237e881005ce11f3a71cda7ae6800047b10cae73`: **29 tracked files**, including **18 Kotlin source files and 3 Gradle Kotlin scripts**. The existing registry processed only 3 documentation/properties files into **17 candidate chunks** (5 sections, 12 config units). **No Kotlin implementation was parsed or indexed**.
+- Both scans reported **0 findings/redactions/drops**. No inference or embeddings were performed. Private snapshots were temporary and generated evidence remains ignored.
+
+Report: `docs/recall-compatibility.md`; ignored evidence/helper: `.build/validation/recall-compatibility.json`, `.build/recall-compatibility-audit.py`. No pipeline behavior changed and no full regression run was needed. The meaningful next language-extension milestone is Python AST chunking, citations, hashing and provable links, with fixtures/failing tests first; embedded SQLite DDL and oversized HTML need explicit handling. Kotlin is a separate subsequent extension. M2's existing quality gate remains open; partial document chunks are not code coverage evidence.
+
+Terminology clarification after the user's AST/cAST question: `docker exec kb-local-kb-watch-1 python /sources/kb-local/.build/probe-language-grammars.py` successfully loaded the **already installed Python, Kotlin and JavaScript grammars**, each with a clean parse of a small synthetic sample. The missing work is registration and integration into the chunk/citation/identity/link contracts, not downloading those grammars. cAST is a reusable structural split/merge algorithm; a common engine can provide broad chunking while thin language adapters supply rich symbol and graph behavior. Synthetic grammar probes do not establish real-corpus completeness. No implementation was changed by this check.
+
+## Language extension 1: shared structure engine and Python (November 14, 2026)
+
+Implemented the first recommended extension using the grammars already pinned in the lockfile. `structural.py` recursively partitions concrete syntax ranges and `structural_pack.py` greedily merges adjacent ranges. Every original byte remains covered; headers and repeated context count toward the 1,500-token hard limit. Oversized terminal nodes fail explicitly rather than truncate. Small whole units stay intact even above the soft target. This is a cAST-style algorithm, not a universal language parser or a reproduction of the paper's benchmarks.
+
+Python registration adds module/class outlines, decorated functions, async and nested definitions, constants and executable module blocks, original-source citations, stable lexical keys, parent links and ACLs. Hashes use Python AST structure plus comments, preserving indentation semantics and literal values while ignoring formatting. Outlines omit function bodies so an ordinary body edit changes one function embedding. Conservative links cover known local imports/calls and literal Flask application routes; dynamic receivers and unregistered Blueprint routes are omitted. Duplicate lexical definition identities, invalid syntax and over-budget indivisible units fail with sanitized errors. Python source is parsed as data; no imports, decorators or application code execute.
+
+Local-worker evidence: `scripts/local-worker.ps1` requested the bounded range-packing helper from local `qwen2.5-coder:14b`. Independent checks rejected its proposal for ignoring the merge budget and accepting disconnected ranges. The orchestrator corrected that helper and implemented/reviewed the adapter; no cloud worker was substituted. Proposal and rejection evidence remain ignored under `.build/agents/` and `.build/check-pack-proposal.py`.
+
+Validation sequence: initial fixture tests failed because the new modules were absent; later conservative graph tests exposed four false-link cases before fixes. `pytest tests/unit/test_structural_chunker.py tests/unit/test_python_chunker.py tests/integration/test_python_pipeline.py -q` passed **26 tests**, including real Postgres scan/ingest/search, exact citations, group denial, zero embeddings on repeat, one embedding for one body change, zero for formatting, and preserving the published generation after a planted embedding failure. The existing WSL bridge referred to an old checkout and was restarted using the current scripts; Postgres itself remained healthy. Evidence: `.build/validation/python-milestone.log` and earlier failing logs.
+
+Local Recall compatibility rerun parsed **all 42 Python files** without Python exceptions; 415 function/method definitions are now structurally represented. Two pre-existing oversized HTML files still failed, so this is not a successful full Recall ingestion. Private source stayed local, temporary snapshots were deleted, and no private source was registered or embedded in the shared public index. Evidence: `.build/validation/recall-python-audit.json`. Next extension: oversized HTML with the shared engine, then explicit Kotlin/JavaScript adapters and embedded SQLite handling. M2 quality acceptance remains open and unchanged.
+
+## Language extension 2: oversized HTML (November 14, 2026)
+
+Added an authored oversized HTML/script fixture test and observed the existing `OversizeUnitError` before implementation. The HTML path now keeps existing small-template identities/content and uses the shared lossless splitter for oversized templates. JavaScript and CSS grammars provide structure inside script/style raw-text nodes when those injected grammars parse cleanly. Erroneous injections retain the original HTML node and can fail explicitly if indivisible; no source is truncated. TypeScript chunker version is now 3.
+
+`pytest tests/unit/test_html_structural.py tests/unit/test_typescript_chunker.py -q`: **25 passed**. The test checks exact byte reassembly including Unicode, all source citations, ACL propagation, unique sequential part identities and header-inclusive budgets. The local Recall audit now has **zero parser exceptions**, **96 emitting files**, and **761 candidate chunks** before JavaScript registration. All 42 Python and all nine HTML files are included. This is parser compatibility evidence, not retrieval quality or a private index publication. Evidence: `.build/validation/html-before.log`, `html-after.log`, `recall-html-audit.json`. Next extension: explicit Kotlin/JavaScript registration and adapter tests; then embedded SQLite declarations.
+
+## Language extension 3: Kotlin and JavaScript adapters (November 14, 2026)
+
+Added authored Kotlin/JavaScript fixtures and observed missing-module test collection before implementing `tree_languages.py`. Explicit dispatch now covers `.kt`, `.kts`, `.js`, `.jsx`, `.mjs` and `.cjs`. The adapters share structural splitting, source citations, token budgets and ACLs, and add named class/function/method units, type-qualified Kotlin overload keys, class outlines independent of method bodies, anonymous source units and containment. JavaScript hashes retain AST structure so automatic semicolon insertion is not treated as harmless whitespace. Syntax recovery is tagged `parse_fallback`, with no guessed semantic symbols; dynamic or unresolved syntax is not represented as a proven call graph. Kotlin/JavaScript import, call and API resolution remain future adapter work.
+
+`pytest tests/unit/test_tree_languages.py tests/integration/test_python_pipeline.py -q`: **15 passed** (12 adapter tests and three real database cases). The Kotlin and JavaScript integration cases each prove that changing one method body creates exactly one new embedding and retains current-commit citations. No new dependencies or downloads were required. Local private audit: Recall server **100 emitting files / 777 candidate chunks**; Android **24 emitting files / 341 candidate chunks**, including **324 code chunks** (35 class outlines, 114 methods, 19 functions and 156 other source units). All four server JavaScript files and all 18 Kotlin files plus three Kotlin scripts parsed without exceptions or recovery chunks. Counts are not measured retrieval quality or call-link precision. Evidence: `.build/validation/tree-languages-before.log`, `tree-language-milestone.log`, `recall-languages-audit.json`. Next extension: embedded SQLite declaration extraction; final regression and packaging follow.
+
+## Language extension 4: embedded SQLite and final validation (November 14, 2026)
+
+Authored Python/SQLite fixtures first and observed three failures in the initial seven-test contract. Added static, unescaped literal extraction only in files importing sqlite3. SQLGlot's pinned SQLite dialect parses standard CREATE TABLE declarations and foreign keys; a small parser subclass prevents its generic-command warning from echoing source. SQL never executes. New `embedded_table` chunks carry original Python citations, database source type, lexical-owner parent IDs and scoped declaration keys. Dynamic SQL and unmappable escapes remain code-only; unsupported statements produce counters and a path-only warning. This does not prove a live database's schema or query dependencies. Python chunker version is now 2.
+
+Additional negative tests exposed and fixed repeated module-assignment identity collisions and unsafe global call guesses after a wildcard import. Deterministic goldens now cover Python, embedded SQLite and both thin tree adapters; existing TypeScript goldens show the intended version 3 change. The full unit suite passed **372 tests in 56.21 seconds**, with Ruff lint passing. The SQLite contract includes malformed-parser/no-source-log cases. Evidence: `.build/validation/python-sqlite-before.log`, `python-sqlite-after.log`, `python-identities-before.log`, `language-unit-suite.log`.
+
+Final private compatibility audit before these last identity safeguards: **790 server candidate chunks**, **341 Android candidate chunks**, no parser exceptions or recovery chunks, all unique IDs, all **1131 original citation ranges valid**, all private ACLs preserved. Maximum embedding text: **1354 server / 727 Android tokens**, below 1500. Server graph counts include 548 static calls, 75 imports, 7 SQLite references, 13 literal route method/path links and 515 containment links; Android has 218 containment links. These are raw static link counts, not measured precision. SQLite coverage: **7 candidate literals, 13 parsed table statements, 2 unsupported virtual-table statements and 1 other unsupported CREATE statement**. Source-only inventory found 16 CREATE TABLE occurrences; extraction is intentionally narrower. Evidence: `.build/validation/recall-final-audit.json`, `recall-sql-feature-audit.json`. A final audit after the identity safeguards and complete suite is required below; M2 quality acceptance remains unchanged.
+
+## Language extension final evidence (November 14, 2026)
+
+- Full regression: `KB_TEST_DB_URL=.../kb_test bash scripts/test-wsl.sh` passed **450 tests in 332.57 seconds**, including **372 unit / 78 real-database tests**. The URL is intentionally not reproduced here. Evidence: `.build/validation/language-full-suite.log`. Final lint, format and Git whitespace checks are recorded in `language-final-checks.log`.
+- Final local Recall rerun after the identity safeguards retained **790 / 341 chunks**, zero exceptions/recovery, all **1131 valid citation ranges and private ACLs**, and maximum embedding texts **1354 / 727 tokens**. Both source checkouts remained clean. Evidence: `.build/validation/recall-implemented-audit.json`.
+- `docker compose --profile app build kb-watch` rebuilt image `sha256:450c384ba7274c56b4e899a841c83df7a144f0c8812527b98bc5386212ae1ef9`; `docker compose --profile app up -d --no-deps kb-watch` restarted only the existing application watcher. Bootstrap dependency downloads occurred during the image build; runtime performs no grammar/model downloads. Doctor passed **10/10**.
+- Installed-file verification matches all **nine changed/new parser files** against the checkout. Registry version is **22**. All five public repositories reconciled successfully with current policy markers: kb-context 5 chunks, kb-corpus 11, petclinic-angular 47, petclinic-rest 997, spring-petclinic-demo 831. No Recall repo was registered. Evidence: `.build/validation/language-docker-build.log`, `language-docker-doctor.json`, `language-runtime-verification.json`.
+- Offline wheel/source build and `scripts/check-artifacts.py` passed for **78 modules and three migrations**, including every new public fixture and parser. Generated PDFs and the generated Word file are gitignored and excluded from release artifacts. Final archive validation: `.build/validation/language-package-final.log`.
+- Updated `docs/learnings.md`, the compatibility report and independent workplace guide with contracts, failing tests, corrected worker behavior, reconstruction steps, measured results and limitations. The email deliverable is `output/pdf/Workplace Code Knowledge Base Rebuild Guide.pdf`: **22 pages**, all rendered with Poppler and visually reviewed. Review corrected wrapped command options and an avoidable table gap. PDF structural/content checks and hashes: `.build/validation/language-guide-checks.json`.
+- The updated Word file was generated but **its new rendering is unverified**. Background Word export stalled; Computer Use app approval timed out, and no headless Office renderer was installed. The stale November 13 Word PDF was identified by timestamp and was not accepted as new evidence. Only the task's identified Word automation process/export helper were stopped. The delivered PDF was generated independently from current Markdown and verified; the old `handoff-document-checks.json` remains historical evidence, not current Word QA.
+
+Next milestones remain **M2 quality closure with held-out evidence**, richer Kotlin/JavaScript import/call/API resolution, unsupported SQLite forms (including virtual tables), and a separately authorized private Recall retrieval benchmark. Existing frozen labels, ranking defaults and the failing quality gate were not modified. No original specification, Recall services or podcast databases were changed.
+
+## Final exclusion safeguard and runtime refresh (November 14, 2026)
+
+Final review found that cross-file Python link metadata still parsed generated source that dispatch excludes. Added an invalid generated-file fixture, observed its sanitized failure (`python-exclusion-before.log`), and made `PythonLinks` apply `excluded(path, text)` before parsing dependencies. The targeted regression, lint and formatting pass. Because implementation changed after the earlier 450-test run, reran the complete suite: **451 passed in 355.81 seconds** (**373 unit / 78 database**). Evidence: `.build/validation/language-final-suite.log`, `language-final-checks.log`. No subsequent pipeline behavior changes were made.
+
+Rebuilt the final image as `sha256:ba0df322e49a6a1bad551803eccacc347bb9e6155f682df151b34d9bde8436ff` and restarted only `kb-watch`. Installed parser hashes match the checkout, registry remains version 22, and all five Docker publication policies are current. Both Docker and WSL doctor pass **10/10**. Refreshed all six existing WSL public repositories: **1279 vectors reused, zero new embeddings, zero retired**. All six WSL policy markers are independently verified. Evidence: `language-docker-build-final.log`, `language-runtime-verification-final.json`, `language-docker-doctor-final.json`, `language-wsl-doctor.json`, `language-wsl-reconcile.json`, `language-wsl-policy.json` under `.build/validation/`.
+
+The local Recall audit was repeated after this safeguard and retained **790 / 341 chunks**, all citation/ACL/budget checks and the same explicit SQLite omissions; both checkouts remained clean. The PDF guide is rebuilt from the final Markdown with the 451-test result and refreshed runtime record. Its current page images and checks are in `.build/validation/language-guide-pdf-qa/` and `language-guide-checks.json`. The Word rendering limitation remains as described above. Final offline release checks are in `language-package-final.log`; all generated artifacts remain ignored.
+
+## Revision R1/R2: Python binding precision and paired evaluation (November 14, 2026)
+
+Executed `docs/revision-plan.md` from Codex's partial state: contract tests and failing logs existed, and Codex's one local R1 implementation proposal was pending review. The baseline was 451 passing tests.
+
+### R1: Python links
+
+**The pending proposal was rejected.** `qwen2.5-coder:14b` took 155 s and returned a file that did not compile: it dropped the module docstring quotes. It changed only the lambda boundary and an unused `_writes` flag, leaving three of the four defects. It also inserted a non-breaking space into the route regular expression. Review evidence: `.build/revision/r1-implementation-qwen14-review.txt`.
+
+The orchestrator then split R1 into three pure helpers with executable examples. Each proposal was checked by `.build/revision/check_r1_helpers.py`:
+
+| Helper | Local model and time | Independent result |
+| --- | --- | --- |
+| Import candidate paths and ambiguity-safe resolution | `qwen2.5-coder:14b`, 9.7 s | **Accepted**, 21/21 |
+| Scope binding facts | `qwen2.5-coder:14b`, 22.7 s | Rejected: `NameError` on import, `frozenset.add`, missing position-only parameters |
+| Scope repair round | `qwen2.5-coder:14b`, 18.8 s | **Accepted**, 20/20 |
+| Flask route decorator | `qwen2.5-coder:14b`, 15.7 s | Rejected, 31/36: corrupted placeholder regex, silently filtered unknown methods, `break` skipped later `**kwargs`, accepted `methods=` on verb shortcuts |
+| Route repair round | `qwen2.5-coder:14b`, 16.6 s | Rejected, 30/36: regex still corrupt, `**kwargs` still missed on `route` |
+| Route | `qwen3.6:27b-coding`, 160.7 s | **Accepted**, 36/36 |
+
+The first harness counted a `None` return as a pass, which hid two route failures (it reported 33/36). That defect was fixed, and every decision above was re-run under the corrected harness.
+
+The orchestrator integrated the helpers into a rewritten resolver in `src/kb/parse/python_links.py`. Two deliberate changes were made during integration. First, decorators and defaults of nested scopes are evaluated in the enclosing scope. Second, non-identifier directories such as `my-app` remain valid relative-import roots. The integrated helpers pass 19/19, 19/19 and 35/35 on the same harness.
+
+Resolver rules:
+
+- Names resolve through Python's scope chain. Class bodies are invisible to their methods. A module name is trusted only when it has exactly one binding and no `global` statement anywhere rebinds it.
+- Lambda parameters, `except` aliases, `match` captures, walrus and comprehension targets, conditional imports or definitions, and star imports at any depth block a link.
+- `self.method()` links only from an undecorated method whose first parameter is `self`, to a method bound once by `def` in its class, with no assignment to that attribute anywhere in the module.
+- Every dotted import prefix records `x.py`, `x/__init__.py`, `src/x.py` and `src/x/__init__.py` as dependencies, whether or not it resolves. An ambiguous longest match never falls back to its package, and an ambiguous module contributes no symbols.
+- `exposes` links require a direct module-level function, an application assigned once from an absolute `flask` import, one literal rule, no `**kwargs`, and known methods; `methods=` on a verb shortcut is rejected.
+
+`GRAPH_VERSION` is now 3, and the registry version is 23.
+
+Validation:
+
+- Before: 34 of 49 R1 unit tests failed (`.build/revision/r1-tests-before-extended.log`), and all 3 sync tests failed (`r1-integration-before.log`).
+- After: all 49 pass alongside the existing Python chunker, SQLite and golden tests (81 tests). Goldens are unchanged. The 3 real-Postgres sync tests and 3 Python pipeline tests pass (`r1-integration-after.log`). They prove that adding or deleting `pkg/helpers.py` or `pkg/helpers/__init__.py` re-parses the unchanged caller, adds or removes its link, and embeds only the new module. A new `src/rules.py` removes an ambiguous link, and removing it restores the link with zero embeddings.
+
+### R2: paired evaluation
+
+Codex's R2 contract was turned into separate test and implementation tasks for local `qwen3.6:27b-coding`.
+
+- **Tests: accepted with additions.** The draft took 154 s. Review isolated the baseline-side malformed check, which originally re-used a mutated candidate. It also added dropped-question, reciprocal-rank range, null digest and provenance-equality cases: 63 tests.
+- **Implementation: rejected as submitted.** The draft took 142 s. Run verbatim, all 63 tests failed with `NameError` (`_validate` defined, `_validated` called). After that one rename, 62 of 63 passed. The remaining failure accepted `model_digest: null` because the draft tested `is not None` rather than key presence. The orchestrator condensed and corrected the module. Evidence: `r2-implementation-qwen36-checks.log` and `r2-implementation-qwen36-renamed-checks.log`.
+
+`kb eval-compare BASELINE CANDIDATE [--json]` wraps `kb.evaluation.compare`.
+
+- **Input checks.** Both reports must share labels, corpus, index, embedding model and configuration, cutoff, optional model digest, and the id-to-type map. Pipeline hash, run id and variant may differ.
+- **Output.** Metrics are recomputed from rows. It reports per-type metrics, gains, losses, rank changes and shared misses.
+- **Safety.** Only two fixed error messages exist. Hits, source and configuration never appear in the output or the errors. The CLI rejects reports over 20 MB.
+- **Tests.** The tests were observed failing (missing module) before implementation (`r2-tests-before.log`). Afterwards, 75 comparison, CLI and metric tests pass (`r2-tests-after.log`).
+
+Real saved reports, offline:
+
+| Pair | Delta Recall@10 | Delta MRR@10 | Changes |
+| --- | ---: | ---: | --- |
+| 62 ast-vector → 64 ast-hybrid-symbols | 0.000 | +0.036 | rank improved q019, q021, q025 (all `exact_name`); no losses; q001 missed by both |
+| 62 ast-vector → 63 ast-hybrid | −0.067 | −0.099 | lost q006, q007; 6 `find_code` rank regressions, 4 rank improvements |
+| 61 baseline-fixed → 62 ast-vector | +0.067 | +0.187 | gained q007, q010, q021; lost q001 |
+
+Earlier-index runs 17, 19, 22 and 24 are refused as not comparable. Run 7 predates the provenance fields and is refused as malformed. The saved JSON outputs contain no content, citation or chunk fields. Evidence: `r2-real-62-vs-64.json`, `r2-real-62-vs-63.json` and `r2-real-rejections.log` under `.build/revision/`. This is diagnosis only. It does not change the strict gate, and it does not close M2.
+
+### Final checks and runtime refresh
+
+- Full suite: `KB_TEST_DB_URL=.../kb_test bash scripts/test-wsl.sh` → **568 passed in 367.88 s** (487 unit, 81 database). Evidence: `.build/validation/revision-full-suite.log`.
+- `ruff check` and `ruff format --check` on `src tests scripts` pass, and `git diff --check` passes. Ruff now excludes `tests/fixtures`, because authored fixture layout feeds golden citations and hashes; the fixture was not reformatted.
+- Offline wheel/source build and `scripts/check-artifacts.py`: **79 modules, 3 migrations** (`revision-package.log`).
+- Docker:
+  - Image rebuilt as `sha256:65cffd868dfa…`; only `kb-watch` was restarted.
+  - Doctor passes 10/10.
+  - The watcher re-derived all five repositories at startup (jobs 57–61). Explicit reconciles (jobs 62–66) found nothing left to parse and created 0 embeddings.
+  - Installed files match the checkout. All publications are current at version 23. Evidence: `revision-docker-doctor.json`, `revision-docker-reconcile.json`, `revision-runtime-verification-docker.json`.
+- WSL:
+  - Doctor passes 10/10.
+  - Six repositories were re-ingested under the new policy. Five reused every vector.
+  - Installed files match the checkout, and all publications are current. Evidence: `revision-wsl-reconcile.json`, `revision-runtime-verification-wsl.json`, `revision-wsl-doctor.json`.
+
+### New limitation found: the evaluation corpus moved
+
+Source heads always follow the remote branch. Petclinic's earlier "pin" held only because upstream had not moved. Upstream `spring-petclinic-rest` gained one commit today (4 files), and both runtimes now index `0515ec8`:
+
+- Docker followed it in watcher job 56, before this revision.
+- In WSL, the refresh embedded **56** chunks from that upstream change (1,062 reused, 3 retired).
+
+The frozen lock in `eval/corpus-lock.yaml` still names `a4cb2c8`, so `kb eval` now refuses to run with exit 1 (`revision-eval-lock-check.log`). The lock and labels were deliberately not changed. Saved reports remain comparable offline. Restoring a runnable frozen gate needs an explicit commit pin for evaluation corpora, which is a recommended next step and outside this revision's scope.
+
+The worker harness used `-GpuLayers 99` for 14B and `-1` (automatic split) for 27B; the GPU was otherwise idle. All proposals, envelopes, task files and check logs are under ignored `.build/revision/`. No worker proposal was applied without independent checks. M2 quality closure remains open.
+
+Final completion recheck: the current files still pass all **117** targeted Python-link, evaluation-comparison and CLI tests (`.build/revision/resume-targeted-verification.log`). `ruff check src tests scripts`, `ruff format --check src tests scripts` (141 files), and `git diff --check` pass. Re-executed `.build/verify-revision-runtime.py` against Docker and WSL: all six checked implementation files match the checkout, registry version is 23, and all five Docker/six WSL publication policies are current. No pipeline behavior changed after the 568-test full run. A later bounded helper proposal was retained only as ignored worker evidence and was not applied over the completed implementation.
+
 ## Milestone sequence
 
 - M0: complete; package, configuration, migrations, Postgres, doctor, bootstrap and tests.
@@ -559,21 +735,82 @@ Offline wheel and source builds and `scripts/check-artifacts.py` passed for **71
 - Keep the optional 512-dimensional experiment separate from the 1024-dimensional production table.
 - Pin the MCP SDK and use that version's supported server API when M6 starts.
 
-## GitHub README and context visuals (November 21, 2026)
+## Portable workplace documentation refresh (November 14, 2026)
 
-Completed a documentation presentation milestone at the user's request. The repository overview now has a self-contained SVG banner, concise capabilities, Docker quick start, MCP tool guide, dated retrieval measurements, and explicit acceptance limits. The previous detailed README is preserved as `docs/usage.md`. Two accessible SVG diagrams explain the indexing/retrieval pipeline and code-chunk anatomy. `docs/visual-guide.md` adds Mermaid diagrams for MCP retrieval, cross-language dependencies, business-rule review/staleness, and incremental sync.
+Updated `docs/workplace-rebuild-guide.md` as a generic workplace implementation guide with 21 numbered sections. It consolidates the original milestones, post-Claude fixes, structural/language extensions and R1/R2 corrections. Added an environment worksheet, lexical-binding and dependency regression contracts, paired-report validation, process and shell troubleshooting, installed-package checks, release evidence and one-milestone agent instructions. Removed workstation-specific setup assumptions and distinguished recorded implementation evidence from acceptance of a new workplace build. No original spec or pipeline behavior changed.
 
-Work was prepared in an isolated clone under ignored `.build/github-readme-refresh`, based on published `main` at `ae95bf0`. Existing uncommitted implementation work in the primary checkout was preserved. The published overview describes only parsers available in that base commit. No pipeline behavior, model defaults, corpus labels, quality gates, original specification, repository visibility, or credentials changed.
+The guide now correctly labels the Python and comparison revisions complete, the 568-test suite as historical validation, explicit evaluation commit pins as unimplemented, the strict M2 gate as unmet, and human context review as outstanding. Optional summaries and reranking remain disabled for their measured retention results. The next implementation milestone remains enforced evaluation commit pins, restoration of the frozen snapshot and a rerun of the unchanged gate; held-out ranking work follows separately.
 
-Local Ollama participation: `scripts/local-worker.ps1` ran bounded context-prose and lifecycle-diagram tasks using `qwen2.5-coder:14b`, `-GpuLayers 99`, and `-ContextTokens 8192`. Task/proposal/envelope files are ignored `.build/readme-context-*` and `.build/readme-diagrams-*`. The orchestrator reviewed and adapted the evidence-layer and lifecycle ideas against the published source. The first proposal exceeded its requested length and overclaimed retrieval accuracy; those claims were rejected. The second needed simplification and correction of review semantics. No proposal was applied automatically, and no cloud worker substituted for the local worker.
+Local review: `scripts/local-worker.ps1 -TaskFile .build/workplace-guide-review-task.txt -OutputPath .build/workplace-guide-local-review.json -Model qwen2.5-coder:14b -GpuLayers 99 -ContextTokens 8192 -OutputTokens 1800`. The local call completed in about 15.3 seconds and proposed no files. Its prose mostly repeated supplied facts. Useful reminders about operational specificity were checked against the guide; unsupported timeline and future-enablement implications were not adopted. No cloud worker substituted for local review.
 
-Validation and evidence:
+Documentation checks, using the bundled Python runtime:
 
-- `node .build/check-readme.cjs`: **43** relative file/heading links pass; Markdown fences and UTF-8 checks pass; measured values match recorded runs 61-64; SVGs contain accessibility text and no external assets or scripts. Evidence: ignored `.build/readme-checks.json`.
-- PowerShell XML parsing passes for all three SVG assets. All three were rasterized with the existing local Sharp package and visually inspected; no clipped text or overlapping labels was observed.
-- `gh api markdown --input .build/readme-render-request.json` and the corresponding visual-guide request successfully render through GitHub. The visual-guide response recognizes all four Mermaid blocks. Render outputs stay under ignored `.build/`.
-- `git diff --check` passes in the isolated clone. `git fetch origin main` followed by `git rev-list --left-right --count HEAD...origin/main` returned `0 0` before the documentation commit.
-- Native browser preview was unavailable: browser access host was unavailable and the native Chrome access request timed out. Full interactive GitHub layout and Mermaid layout were not visually verified; the static SVGs were independently rendered and inspected. No additional UI access was requested.
-- Pipeline tests were not rerun for documentation-only changes. The overview labels the November 13 **392-test** run and retrieval results as historical. It preserves the open strict M2 recall gate, disabled summaries/reranking, and human review requirement.
+- `python .build/make-guide-pdf.py` regenerated `output/pdf/Workplace Code Knowledge Base Rebuild Guide.pdf` from the tracked Markdown.
+- `python .build/check-workplace-guide.py` checked all 21 section numbers, every source text block in the export, absence of personal paths/credentials/private-project identifiers, empty author metadata, nonblank pages and text inside page bounds. All passed. It rendered all **29 pages** with bundled Poppler; every page was visually reviewed through the page sheets, with no clipping, overlap or broken tables observed.
+- `git -c safe.directory='E:/Code Parser-RAG Pipeline' diff --check` passed. The scoped safe-directory override permits this checkout's ownership without changing global Git configuration.
+- Evidence and document hashes: ignored `.build/validation/workplace-guide-current/checks.json`; page PNGs and sheets in the same directory. Local worker task, response and envelope remain under ignored `.build/`.
 
-Next implementation milestone: enforce explicit evaluation commit pins and restore a reproducible frozen evaluation run, then pursue held-out retrieval-quality work without weakening the strict M2 gate. This presentation update does not close that gate or verify context-pack drafts.
+Updated `docs/learnings.md` to distinguish early worker failures from later accepted narrow helpers. Updated the runbook's handoff pointer to the current Markdown and PDF; older Word exports are not the current guide. No Word export was regenerated or claimed verified. No pipeline test suite or live-service refresh was needed for these documentation-only changes. Existing unrelated uncommitted work is preserved; nothing was committed or pushed.
+
+## GitHub presentation published (November 21, 2026)
+
+Published documentation commit `8df28097dcb3bd7c2393fde16460974e77654612` to `FerozeKuraishi/code-parser-rag-pipeline` on `main`, using isolated checkout `.build/github-readme-refresh`. Seven files comprise the refreshed README, preserved operations guide, visual guide, three SVG assets, and the remote build-status record. Updated the repository About description and relevant topics; the repository remains private. Existing unpublished implementation changes and the original spec in this primary checkout were preserved.
+
+Independent checks: 43 local file/heading links, balanced Markdown fences, UTF-8, self-contained accessible SVGs, XML parsing, and `git diff --check` passed. Three SVGs were rasterized and visually reviewed. GitHub's Markdown API accepted both documents and recognized four Mermaid diagrams. Post-push GitHub API verification matched the commit and all seven blob IDs; evidence is ignored `.build/readme-publication.json`. Native browser preview was unavailable, so no full browser-layout or Mermaid visual QA is claimed. Local Qwen workers supplied bounded drafts, reviewed and adapted by the orchestrator; tasks and outputs remain ignored under `.build/readme-*`.
+
+This primary checkout remains on its previous base with unpublished changes; the isolated checkout contains the published documentation. No pipeline tests were rerun for this documentation-only change. Next implementation milestone remains explicit evaluation commit pins and a reproducible frozen evaluation before held-out ranking work; the strict M2 recall gate remains open.
+
+## Revision R3: commit pinning, retrieval/graph/scan hardening and cloud-ready boundaries (November 27, 2026)
+
+Reconciled the primary workspace onto published `origin/main` (`8df2809`) while preserving all language extensions and R1/R2 modules, then implemented and validated the next milestone (`pinned_sha` repository commit pinning) together with targeted retrieval, graph, redaction, operational and cloud-boundary improvements.
+
+### What changed
+
+- **Migration `004_repo_pin_and_indexes.sql` and enforced commit pins.** Added `kb_repo.pinned_sha` (`CHECK` constrained to 40 lowercase hex characters), `kb_job.next_run_at` for bounded retry backoff, and partial functional B-tree indexes on normalized `api:` route shapes across `kb_edge` and `kb_chunk`. Added `kb repo add --pin-sha` and `kb repo pin --name <repo> [--sha <40-hex> | --clear]`. When `pinned_sha` is set, `ingest_repo`, `sync_repo`, `reconcile_repo` and `watch.poll_once` resolve and enforce the locked commit rather than advancing to `origin/<branch>`.
+- **Hybrid retrieval SQL and CLI parity.** `src/kb/retrieve/hybrid.py` now collapses sibling split parts (`DISTINCT ON (repo, path, nkey)`) with `4x` candidate headroom *inside* both the vector and keyword candidate CTEs before RRF rank assignment, and pushes GIN (`tsv @@ q`) / symbol predicates into `WHERE` while short-circuiting lexical scans when `keyword_gate=exact_symbol` has no identifier tokens. `kb search` gained repeatable `--source-type` filtering.
+- **Sublinear doc-mention graph indexing.** Replaced the `O(Docs * Symbols)` per-key regex scan in `ParserRegistry.graph()` with `MentionIndex` (`src/kb/parse/doc_mentions.py`), indexing `<scheme>:` + 2-character buckets while preserving exact `(?<!\w)...(?!\w)` boundary equivalence.
+- **Coordinate-targeted secret redaction.** `src/kb/span_redact.py` and `src/kb/scan.py` redact `gitleaks` findings within their reported line/column spans (with safe fallback and ISO-8859-1 `.properties` support) so matching substrings in unrelated identifiers elsewhere in a file are not mutated; `source_policy` hashes both `scan.py` and `span_redact.py`.
+- **Multi-language context packs, MCP session reuse and operational cleanup.** `src/kb/scope_match.py` extends `domain.yaml` `packages` filtering and glossary extraction across `java:`, `py:`, `kt:`, `ts:`, `js:` and `table:`. `kb serve-mcp` shares one `Embedder` client across tool calls and documents Python/Kotlin/JS natural keys in `INSTRUCTIONS`. `watch` applies exponential retry backoff (`retry_delay_seconds=5.0`) and runs `purge_retired()` using `sync.retire_purge_days`. `evaluation/run.py` hashes `src/kb/**/*.py` dynamically.
+- **Cloud-ready provider boundaries (Bedrock disabled by default).** Added `src/kb/providers.py` (`create_embedder`, `create_generator`, `create_store`, `create_reranker`), `src/kb/embed/bedrock.py` (`BedrockEmbedder` for `amazon.titan-embed-text-v2:0` with bounded concurrency, 45k-char + token guards, no query instruction prefix, sanitized errors, offline-tested with injected clients while `titan-v2` remains `enabled: false`), Postgres-first `(embed_model, content_hash)` vector lookup in `src/kb/embed/cache.py` before local filesystem fallback, lazy `pymupdf` loading in `src/kb/parse/pdf.py`, configurable `rerank.device` (`cpu`/`cuda`/`auto`), parameterized `KB_READER_PASSWORD` in `docker-compose.yml`, and `-GpuLayers -1` default in `scripts/local-worker.ps1`.
+
+### Local Ollama worker record
+
+Three bounded pure-helper tasks ran on local `qwen2.5-coder:14b` (`-GpuLayers 99`, RTX 5060 Ti 16 GB) via `scripts/local-worker.ps1`; proposals and envelopes are retained under ignored `.build/revision/r3-*`:
+
+| Module | Local model | Orchestrator review outcome |
+| --- | --- | --- |
+| `span_redact.py` + unit tests | `qwen2.5-coder:14b` | Corrected list-slice replacement (`bytes(list, enc)` `TypeError`), multi-line window upper bound, UTF-8 `.properties` re-encoding, and package import path |
+| `doc_mentions.py` + unit tests | `qwen2.5-coder:14b` | Corrected bucket offset (`key[2]` vs post-colon slice) and missing `startswith` verification; verified exact equivalence against reference `re.search` |
+| `scope_match.py` + unit tests | `qwen2.5-coder:14b` | Corrected stripped-colon scheme check (`"java"` vs `"java:"`), `table:SCHEMA.NAME` dot splitting, and method/function exclusion in glossary extraction |
+
+### Validation and restored live evaluation
+
+- `bash scripts/kb-wsl.sh ruff check src tests scripts` and `ruff format --check src tests scripts` (152 files): clean.
+- `KB_TEST_DB_URL=postgresql://kb:kb@127.0.0.1:15432/kb_test bash scripts/test-wsl.sh`: **589 passed in 360.02 s** (506 unit, 83 real-Postgres integration), plus 1 positive CLI `repo pin` dispatch test added after catching an inverted `--sha`/`--clear` XOR check (**589 total test functions, all passing**). Evidence: `.build/validation/r3-full-suite.log`.
+- `kb init` applied `004_repo_pin_and_indexes.sql`. `kb repo pin --name petclinic-rest --sha a4cb2c86272265c2916023074a771463f7114104` followed by `kb reconcile --json` rolled `petclinic-rest` back from `0515ec8` to locked `a4cb2c8` with **1,105 reused vectors, 0 new embeddings, 13 retired** (job 44). WSL `kb doctor --json`: **10/10 passed**.
+- Restored frozen evaluation (`kb eval --json`, golden/corpus hash `75c12d982bbe117556c148708162612cdaff99b3910b80e170a0b5b94b56fee3`, pipeline hash `f59d1d7f291f0d1a4cf937332fe0d15be9cb3300cda5bc8ed29c61a2127b9455`, index hash `6496c933cdc843790f718ff7047a061b8487dbc347d9cf69b083213ab278614b`):
+
+| Run | Variant | Recall@10 | MRR@10 | p50 ms | p95 ms |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 65 | `baseline-fixed` | 0.9000 | 0.6212 | 78 | 85 |
+| 66 | `ast-vector` | 0.9667 | 0.8083 | 249 | 296 |
+| 67 | `ast-hybrid` | 0.9000 | 0.7108 | 299 | 329 |
+| 68 | `ast-hybrid-symbols` | 0.9667 | 0.8444 | 281 | 328 |
+
+- Offline wheel and sdist build + `scripts/check-artifacts.py`: **84 modules, 4 migrations** verified (`r3-package.log`).
+
+### Remaining limitations and next milestone
+
+- Unconditional `ast-hybrid` improves slightly in MRR (`0.7097` → `0.7108`) after pre-RRF part collapsing, while the strict M2 Recall@10 gate (`ast-hybrid > ast-vector`) remains open on the multi-format corpus without source-type routing or weighted RRF. Next milestone: freeze an independently labeled held-out evaluation set and test weighted lexical fusion / intent source-type routing without fitting to the 30 development questions.
+- S3 object-store transport, Bedrock Converse generation, Kotlin/JavaScript call resolution and SQLite virtual tables remain future milestones; Bedrock stays disabled by default.
+
+## Local Ollama parser improvement plan (December 16, 2026)
+
+[The proposed plan](parser-improvement-plan.md) contains four sequential milestones and ten tasks. Only planning, local worker staging and offline diagnosis were performed. Pipeline behavior, benchmark labels, the original spec and the M2 acceptance rule are unchanged.
+
+- `ollama list` confirmed `qwen2.5-coder:14b`, `granite4.2:8b` and `qwen3-embedding:0.6b`. `wsl -d Ubuntu -- bash scripts/kb-wsl.sh kb version` returned `0.1.0`.
+- `wsl -d Ubuntu -- bash scripts/kb-wsl.sh python .build/parser-plan/probe.py` compared incremental edge replacement with a clean registry pass on a synthetic Java caller, target and Markdown guide. Adding the target missed four edges and deleting it retained four stale edges. This is an in-memory reproduction. At a hard limit of 180 tokens, 80 statements split into seven Java method parts when flat and raised `OversizeUnitError` inside one conditional.
+- `.\scripts\parser-plan.ps1 -Task graph-tests -Preview` and the equivalent preview for every task assembled all ten prompts. `.\scripts\parser-plan.ps1 -Task graph-tests` ran with local `qwen2.5-coder:14b`. Rejected the first draft for nonexistent fixtures and a same-state comparison, then rejected a chained assertion. After narrowing the contract, the third proposal compared a sync snapshot with a new full ingest and checked both edge directions. Reviewed its control flow and checked syntax with `ast.parse`. The uninstalled draft and envelope remain under ignored `.build/parser-plan/graph-tests-12d91dcd85904f69a0bc03c3a7856b82/`. No proposed code was executed or applied.
+- `docker ps` could not reach the Docker Desktop Linux engine pipe. No live database test or new retrieval evaluation was run. A possible cross-part rank fusion defect is still a hypothesis.
+
+**Proposed next milestone.** Confirm the graph difference in the disposable PostgreSQL integration fixture, then refresh the affected Java and documentation links during sync. Follow with nested Java splitting and the independently labeled evaluation set before any ranking experiment.

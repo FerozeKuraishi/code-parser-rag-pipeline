@@ -2,7 +2,7 @@ param(
     [string]$TaskFile,
     [string]$OutputPath,
     [string]$Model,
-    [int]$GpuLayers = 0,
+    [int]$GpuLayers = -1,
     [int]$ContextTokens = 8192,
     [int]$OutputTokens = 6144
 )
@@ -44,8 +44,9 @@ $kbBody = @{
     )
 } | ConvertTo-Json -Depth 20
 $kbResult = Invoke-RestMethod -Uri 'http://localhost:11434/api/chat' -Method Post -ContentType 'application/json' -Body ([System.Text.Encoding]::UTF8.GetBytes($kbBody)) -TimeoutSec 600
+# Retain local evidence even when structured output is invalid or incomplete.
+$kbResult | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath ($OutputPath + '.envelope.json') -Encoding UTF8
 $kbProposal = $kbResult.message.content | ConvertFrom-Json
 if ($null -eq $kbProposal.files -or $null -eq $kbProposal.notes) { throw 'Worker did not return the required proposal schema.' }
-$kbResult | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath ($OutputPath + '.envelope.json') -Encoding UTF8
 $kbProposal | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $OutputPath -Encoding UTF8
 Write-Output ('Local worker proposed ' + $kbProposal.files.Count + ' files; output: ' + $OutputPath)

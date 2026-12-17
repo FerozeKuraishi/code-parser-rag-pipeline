@@ -12,6 +12,7 @@ from tree_sitter_language_pack import get_parser
 from kb.models import Edge
 from kb.parse import ts_scope
 from kb.parse.common import ChunkBuilder, canonical_source, excluded
+from kb.parse.html import template_chunks
 from kb.parse.java import OversizeUnitError
 from kb.tokens import token_count
 
@@ -75,7 +76,7 @@ class UrlScope:
 
 
 class TypeScriptChunker:
-    version = 2  # v2: imported constants, local consts and Angular environment URLs.
+    version = 3  # v3: structural oversized HTML with embedded script/style grammars.
 
     def __init__(self, settings=None, *, branch="main", groups=None, related_files=None):
         self.builder = ChunkBuilder(settings, branch=branch, groups=groups, version=self.version)
@@ -658,22 +659,7 @@ class TypeScriptChunker:
                 for index, node in enumerate(root.named_children, 1)
             ], []
         if language == "html":
-            lines = text.splitlines()
-            nonblank = [index for index, line in enumerate(lines) if line.strip()]
-            return [
-                self.builder.make(
-                    repo,
-                    path,
-                    sha,
-                    nkey=f"ts:{path}#template",
-                    kind="template",
-                    content=text.strip(),
-                    start_line=nonblank[0] + 1,
-                    end_line=nonblank[-1] + 1,
-                    language="HTML",
-                    canonical=text.strip(),
-                )
-            ], []
+            return template_chunks(self.builder, repo, path, text, sha), []
         imports = self._imports(root, data)
         modules = ts_scope.module_bindings(root, data, path)
         pending, chunks, edges = list(reversed(root.named_children)), [], []

@@ -188,3 +188,15 @@ def publish(
             (sha, chunker_version, repo),
         )
     return retired
+
+
+def purge_retired(db_url: str, days: int) -> int:
+    if days <= 0:
+        raise ValueError("Retention days must be positive")
+    with psycopg.connect(db_url, connect_timeout=20) as conn:
+        return conn.execute(
+            "DELETE FROM kb_chunk WHERE NOT is_current "
+            "AND retired_at IS NOT NULL "
+            "AND retired_at < now() - make_interval(days => %s)",
+            (days,),
+        ).rowcount

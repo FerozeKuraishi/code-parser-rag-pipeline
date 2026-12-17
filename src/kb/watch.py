@@ -6,9 +6,10 @@ import psycopg
 
 from kb.ingest import ingest_repo
 from kb.jobs import PostgresJobQueue, run_one
+from kb.load import purge_retired
+from kb.providers import create_store
 from kb.reembed import reembed_repo
 from kb.source import GitSourceRepo, SourceError
-from kb.store.fs import FSObjectStore
 from kb.sync import reconcile_repo, sync_repo
 
 
@@ -28,14 +29,29 @@ def handlers(config, *, progress=None):
 
 
 def poll_once(config, queue, *, nightly=False, source_factory=GitSourceRepo, on_error=None):
-    store = FSObjectStore(config.store.root)
+    store = create_store(config)
     with psycopg.connect(config.db_url, connect_timeout=20) as conn:
         repos = conn.execute(
-            "SELECT repo,branch,last_indexed_sha FROM kb_repo ORDER BY repo"
+            "SELECT repo,branch,last_indexed_sha,pinned_sha FROM kb_repo ORDER BY repo"
         ).fetchall()
     scheduled = []
-    for repo, branch, watermark in repos:
+    for row in repos:
+        repo, branch, watermark = row[0], row[1], row[2]
+        pinned = row[3] if len(row) > 3 else None
         source = source_factory(store.path(f"repos/{repo}"))
+        if pinned:
+            if watermark != pinned:
+                try:
+                    if hasattr(source, "resolve_commit"):
+                        source.resolve_commit(branch, pinned)
+                except SourceError:
+                    if on_error:
+                        on_error({"fetch_failed": repo})
+                    continue
+                scheduled.append(queue.enqueue(repo, "reconcile"))
+            elif nightly:
+                scheduled.append(queue.enqueue(repo, "reconcile"))
+            continue
         try:
             head = source.head(branch)
         except SourceError:
@@ -50,10 +66,12 @@ def poll_once(config, queue, *, nightly=False, source_factory=GitSourceRepo, on_
 
 
 def watch(config, *, once=False, progress=None):
-    queue = PostgresJobQueue(config.db_url)
+    queue = PostgresJobQueue(config.db_url, retry_delay_seconds=5.0)
     next_reconcile = 0.0
     while True:
         due = time.monotonic() >= next_reconcile
+        if due:
+            purge_retired(config.db_url, config.sync.retire_purge_days)
         jobs = poll_once(config, queue, nightly=due, on_error=progress)
         if due:
             next_reconcile = time.monotonic() + 86400

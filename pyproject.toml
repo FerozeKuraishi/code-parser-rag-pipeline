@@ -70,7 +70,8 @@ addopts = "-ra"
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-extend-exclude = ["src/kb/parse/_plsql"]
+# Parser fixtures are authored input data: their layout feeds golden citations and hashes.
+extend-exclude = ["src/kb/parse/_plsql", "tests/fixtures"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

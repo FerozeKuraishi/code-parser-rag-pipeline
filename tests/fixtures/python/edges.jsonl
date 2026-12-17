@@ -1,0 +1,4 @@
+{"src_key": "py:pkg.catalog", "rel": "imports", "dst_key": "py:pkg.rules", "repo": "demo", "path": "pkg/catalog.py"}
+{"src_key": "py:pkg.catalog.Catalog.accept", "rel": "calls", "dst_key": "py:pkg.rules.clean", "repo": "demo", "path": "pkg/catalog.py"}
+{"src_key": "py:pkg.catalog.outer", "rel": "calls", "dst_key": "py:pkg.catalog.outer.inner", "repo": "demo", "path": "pkg/catalog.py"}
+{"src_key": "py-sql:pkg.database.initialize#table:PUBLIC.PETS", "rel": "references", "dst_key": "py-sql:pkg.database.initialize#table:PUBLIC.OWNERS", "repo": "demo", "path": "pkg/database.py"}

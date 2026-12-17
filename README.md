@@ -12,6 +12,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-code-becomes-context">How it works</a> ·
+  <a href="docs/architecture-wiki.md">Architecture wiki</a> ·
   <a href="docs/visual-guide.md">Visual guide</a> ·
   <a href="#connect-your-agent">Connect your agent</a> ·
   <a href="#measured-results">Measured results</a> ·
@@ -64,9 +65,9 @@ Search combines semantic similarity with identifier-aware keyword retrieval when
 
 | Area | Supported artifacts |
 | :--- | :--- |
-| **Application code** | Java / Spring Boot; TypeScript / Angular with templates |
+| **Application code** | Java / Spring Boot; Python (with conservative lexical links); Kotlin & Gradle Kotlin; TypeScript / Angular; JavaScript; large HTML templates |
 | **Contracts and events** | OpenAPI operations; Avro and JSON Schema; topic mappings |
-| **Data and infrastructure** | SQL DDL; PL/SQL; Terraform; YAML and properties |
+| **Data and infrastructure** | SQL DDL (PostgreSQL & Oracle); static Python SQLite `CREATE TABLE`; PL/SQL; Terraform; YAML and properties |
 | **Documentation and context** | Markdown; vendor OpenAPI, Markdown and PDF tables; integration registries; reviewed business rules |
 
 Parsers use conservative static analysis. Dynamic expressions and unresolved dependencies can leave gaps. See the [original design](spec/Local%20build%20spec%20code%20knowledge%20base%20for%20AI-DLC.md), [implementation record](docs/build-status.md), and [operational details](docs/usage.md).
@@ -133,16 +134,16 @@ The server fixes caller groups through `KB_GROUPS` and queries as the database r
 
 ## Measured results
 
-**Recorded development-set results, November 13, 2026.** These are historical measurements on 30 questions, not a live CI status or held-out benchmark. [Full evidence and run IDs →](docs/build-status.md#frozen-retrieval-gate-remains-open)
+**Recorded development-set results, November 27, 2026 (runs 65–68).** Restored the frozen `petclinic-rest` corpus (`a4cb2c8`) via enforced commit pinning (`kb repo pin`). These are measurements on 30 development questions, not a live CI status or held-out benchmark. [Full evidence and run IDs →](docs/build-status.md#revision-r3-commit-pinning-retrievalgraphscan-hardening-and-cloud-ready-boundaries-november-27-2026)
 
 | Retrieval variant | Recall@10 ↑ | MRR@10 ↑ |
 | :--- | ---: | ---: |
 | Fixed-character baseline | 0.9000 | 0.6212 |
 | AST vector | **0.9667** | 0.8083 |
-| AST unconditional hybrid | 0.9000 | 0.7097 |
+| AST unconditional hybrid | 0.9000 | 0.7108 |
 | AST symbol-gated hybrid | **0.9667** | **0.8444** |
 
-Recall@10 measures whether an expected answer appears in the first ten results. MRR@10 rewards placing the first expected answer nearer the top. The same recorded validation passed **392 tests**, including 75 integration cases; this documentation refresh does not rerun those tests.
+Recall@10 measures whether an expected answer appears in the first ten results. MRR@10 rewards placing the first expected answer nearer the top. Paired question-level diffs can be inspected offline with `kb eval-compare`. Full validation passed **589 tests** (506 unit, 83 real-Postgres integration).
 
 > [!IMPORTANT]
 > **The strict hybrid recall-improvement gate remains open.** CLI search defaults to vector mode. The MCP search tool uses hybrid mode with the configured keyword gate. Optional summaries and reranking remain disabled after evaluation; context-pack drafts still require human review. Evaluation also requires the indexed corpus to match its lock.
@@ -151,6 +152,7 @@ Recall@10 measures whether an expected answer appears in the first ten results. 
 
 | Start here | What you will find |
 | :--- | :--- |
+| [Architecture wiki](docs/architecture-wiki.md) | High-level system context, local vs. AWS cloud topologies, and deep-dive subsystem, schema, RRF, and state-machine diagrams |
 | [Usage and operations](docs/usage.md) | Full setup, WSL networking, indexing, sync, evaluation, Docker, and agent commands |
 | [Visual guide](docs/visual-guide.md) | Context anatomy, retrieval sequence, dependency paths, review lifecycle, and incremental sync |
 | [Runbook](docs/runbook.md) | Resume the existing workstation setup and diagnose services |

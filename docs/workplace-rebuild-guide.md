@@ -1,22 +1,24 @@
-# Local code knowledge base rebuild guide
+# Workplace code knowledge base implementation guide
 
-Implementation history and independent reconstruction guide
+Architecture contracts implementation steps and lessons learned
 
-Prepared November 13 2026
+Updated November 14 2026
 
 ## 1 Purpose and current result
 
-This guide describes how to recreate a local code knowledge base in a new workplace repository without transferring the personal implementation. It covers the architecture, build sequence, contracts, tests, operating procedures, observed failures, and remaining acceptance work. Administrative command examples describe the intended new system; the Python implementation, helper scripts, database migrations, fixtures, model caches, and Git history must be authored or obtained independently on approved workplace infrastructure.
+This guide describes how to build a local code knowledge base in a new workplace environment. It covers architecture, implementation contracts, milestone order, tests, operations, failure diagnosis, and release evidence. It is self-contained design guidance: it does not require access to the original workstation, personal Git repository, private projects, helper scripts, or generated data. Author or obtain implementation assets through approved workplace channels.
 
-The personal prototype implements milestones M0 through M7: source ingestion, structure-aware parsing, vector and keyword search, incremental updates, a links graph, a read-only MCP interface, vendor version pinning, and context-pack drafting. The last complete historical regression run passed 392 tests. Optional summaries and a CPU reranker were measured and left disabled. The strict M2 gate remains unmet: unconditional hybrid search has not beaten vector-only Recall at 10 on the frozen development questions. This is an implementation-ready prototype with a measured quality limitation, not a fully accepted production service.
+The reference implementation built milestones M0 through M7: source ingestion, structure-aware parsing, vector and keyword search, incremental updates, a links graph, a read-only MCP interface, vendor version pinning, and context-pack drafting. Later work added shared structural splitting, Python, Kotlin, JavaScript, large HTML templates, static SQLite declarations, conservative Python binding resolution, and offline paired evaluation diagnostics. Optional summaries and a CPU reranker were measured and left disabled.
 
-Use this guide as an implementation specification and an experiment record. Reproduce the behavioral checks at work rather than importing the old code or assuming its test counts apply to a new implementation. The scope is one workstation and public test repositories. Multi-user authentication, high availability, enterprise authorization, operational recovery guarantees, and production load are outside the validated scope.
+The latest recorded complete regression run passed 568 tests, including 81 real-database cases. That result does not close retrieval acceptance: unconditional hybrid has not beaten vector-only Recall at 10 on the frozen development set. A later upstream update also exposed a separate reproducibility defect: evaluation repositories follow branch heads instead of enforcing the locked commit, so the live evaluation currently refuses the mismatched corpus. Explicit commit pinning is required next and is not implemented. Section 17 separates the latest evidence from earlier measurements; sections 19 and 20 give the correction tests and remaining sequence.
+
+Use the contracts to implement and test one milestone at a time. Reproduce the behavioral checks on the new environment; historical counts and timings are reference evidence rather than acceptance results for the rebuild. The validated scope is a local workstation and public test repositories. Multi-user authentication, high availability, enterprise authorization, operational recovery guarantees, and production load require separate design and validation.
 
 ### What to take into the workplace
 
-Transfer the approved design document and the lessons learned. Obtain dependencies, public repositories, parser grammars, and model weights through workplace-approved channels. Create new credentials. Do not transfer personal environment files, database dumps, source snapshots, worker transcripts, models, executable archives, or the personal Git repository. Public repository availability does not establish that a particular license or model is approved for the employer's use.
+Use this guide and approved public references as the starting inputs. Obtain dependencies, repositories, grammars, and model weights through workplace-approved channels, and create new credentials. Keep personal environment files, database dumps, source snapshots, worker transcripts, caches, and unrelated Git history out of the rebuild. Record licenses and model-use conditions with the selected inputs.
 
-The guide contains commands and configuration field names so the workplace team can reproduce the behavior. It contains no pipeline implementation source. If workplace rules also prohibit design material derived from a personal project, resolve that restriction before using this document.
+Command examples specify the interface the new implementation should provide. They are runnable only after the corresponding CLI and fixtures exist. Repository names such as petclinic-rest and the fictional vendor acme-pay are public test examples. Replace paths, endpoint addresses, group names, model choices and deployment names with the new environment's recorded values. This guide contains no pipeline implementation bodies, credentials or private source.
 
 ### Completion ledger
 
@@ -30,6 +32,28 @@ The guide contains commands and configuration field names so the workplace team 
 | M5 | Additional chunkers and cross-language impact | Historically passed within documented parser limits |
 | M6 | Six read-only MCP tools and local agent answers | Historically passed with cited answers |
 | M7 | Vendor pins, context drafts, verification and staleness | Automated tests and live drafting passed; live human review remains pending |
+| Language extensions | Python, Kotlin, JavaScript, HTML and SQLite adapters | Regression and local compatibility checks passed within stated limits |
+| R1 | Python binding precision and import dependency tracking | Complete; negative cases and real sync checks passed |
+| R2 | Offline paired evaluation diagnostics | Complete; compatible saved runs compared and incompatible runs rejected |
+| Evaluation commit pins | Enforce frozen source revisions across ingest and watcher | Required next; not implemented |
+
+### Workplace input worksheet
+
+Fill this out before implementation so scripts and prompts do not inherit workstation assumptions.
+
+| Input | Record for the new build |
+| --- | --- |
+| Execution layout | Linux, WSL plus host services, or containers; actual network namespaces |
+| Storage | Workspace root, runtime data root, environment, scanner and model cache locations |
+| Database | Host, port, owner and reader secret references, application database and disposable test database |
+| Models | Embedder and generator identifiers, downloaded digests, dimensions, context limits and hardware budget |
+| Source policy | Approved repositories, licenses, groups, inclusion scope, branch-following versus fixed revision |
+| Evaluation | Corpus commits, label hashes, development and held-out sets, variant definitions and acceptance gate |
+| Publication | Parser and scanner policy identities, model identity, generation and watermark rules |
+| Operations | Startup order, watcher owner, logs, retention, backup and restart procedures |
+| Review | Who approves context rules, handles quality failures and accepts release evidence |
+
+Choose one operating layout first. Add a second only with separate data and explicit verification; two deployments on one host must not share mutable index state accidentally.
 
 ## 2 Architecture and deployment choices
 
@@ -47,19 +71,20 @@ The first layout uses Python in WSL, Postgres in Docker, and Ollama on Windows. 
 
 The second layout runs the CLI and watcher in Docker alongside Postgres, reaching Windows Ollama through host.docker.internal. Use separate application data and a separate database for this layout. In the prototype the WSL database is kb and the Docker application database is kb_app. They share a Postgres container, so deleting the Postgres volume destroys both databases. Never treat compose down with volume deletion as an application-only reset.
 
-On the original machine WSL is Ubuntu 22.04.5 with NAT, while the original target was Ubuntu 24.04 with mirrored networking. An existing Linux service occupies port 5432. A development bridge binds WSL loopback ports 15432 and 11434 and forwards only the project database and Windows Ollama traffic. This is a workstation workaround, not a requirement for the workplace architecture. Choose an approved local networking layout, document it, and test both model and database access from the actual runtime.
+Check actual OS, networking mode and occupied ports before selecting endpoints. A WSL NAT deployment may need an explicit loopback bridge to a host model service or database; a container deployment may reach the host through host.docker.internal. Treat a bridge as an optional layout-specific component. Document its listener addresses, destination ports, owner and restart procedure, then test both model and database access from the actual runtime. Do not change global networking settings to solve an unverified endpoint problem.
 
 ### Local resources and versions
 
 | Component | Recorded choice | Reconstruction guidance |
 | --- | --- | --- |
-| Workstation | Windows 11, RTX 5060 Ti 16 GB, 32 GB RAM | Measure model memory and cold starts locally |
+| Workstation | Reference GPU had 16 GB VRAM; host had 32 GB RAM | Measure VRAM, RAM, concurrent models and cold starts locally |
 | Python | Managed 3.12.16 in the project environment | Pin the workplace interpreter and lock dependencies |
 | Postgres | 17.10 in the existing deployment | Pin a supported patch release and image digest at work |
 | pgvector | 0.8.2, image tag 0.8.2-pg17 | Verify extension version after startup |
 | Embeddings | qwen3-embedding 0.6b, 1024 dimensions | Record actual model digest as well as tag |
 | Generator | qwen2.5-coder 14b, 8192 context | Keep generation optional and bounded |
 | Local tool agent | gpt-oss 20b | Historically needed 2 to 5 minutes per question |
+| Later coding worker | qwen3.6 27b coding | Some narrow proposals passed review; larger model does not imply correctness |
 | Secret scan | gitleaks 8.30.1 | Verify download checksum during bootstrap |
 | Package manager | uv 0.13.7 | Bootstrap separately; runtime uses locked offline resolution |
 | Reranker | BAAI bge-reranker-v2-m3, CPU | Optional; rejected for the measured workload |
@@ -68,7 +93,7 @@ These are recorded implementation inputs, not a claim that they are the newest o
 
 ## 3 Start from an empty workplace repository
 
-Create the new repository on approved infrastructure. Preserve an immutable requirements document, a separate build-status log, an operations runbook, and a learnings file. Exclude credentials, generated data, model caches, virtual environments, downloaded binaries, transcripts, test output, and distribution archives from version control. Pin shell-script line endings to LF.
+Create the new repository on approved infrastructure. Preserve an immutable requirements document, a separate build-status log, an operations runbook, and a learnings file. Exclude credentials, generated data, model caches, virtual environments, downloaded binaries, transcripts, test output, document exports and distribution archives from version control. Track the document sources. Pin shell-script and authored fixture line endings to LF.
 
 Create one Python package and one CLI named kb. Separate modules for configuration, source access, scanning, parser registration, models, enrichment, embedding, loading, jobs, sync, retrieval, citations, MCP, and context packs. Keep numbered SQL migrations, configuration, public-corpus manifests, evaluation labels, and authored fixtures in their own directories. The directory names are organizational conventions; do not depend on the personal repository being present.
 
@@ -128,6 +153,8 @@ Implement checksummed numbered migrations. Serialize initialization with a datab
 
 For each chunk store the repository, branch-derived identity, path, commit SHA, symbol, natural key, part number, parent, source type, artifact kind, layer, start and end lines, ACL groups, content, embedding text, lexical text, content hash, parser version, current flag, and retirement time. For generated items also store model, prompt version, creation time, domain or vendor, status, and review provenance as applicable.
 
+Design a distinct optional fixed-commit setting for evaluation sources. Branch name, published watermark, and corpus-lock assertion are different concepts: a lock assertion can reject drift without preventing it. A fixed source must resolve the same target in ingest, sync, reconcile, queue execution and watcher startup. This contract is a required rebuild improvement; the reference implementation has not implemented the setting. Do not invent a working --commit flag in operating instructions until the new CLI supports and tests it.
+
 Use a stable chunk identity derived from repository, branch, path, symbol including parameter types, and part. Use a separate SHA-256 embedding-content hash over normalized embedding text. Commit IDs, source line numbers, and chunker versions must not enter that content hash. Preserve string and numeric literal values during whitespace normalization. Changing an actual rule value must invalidate the vector; moving the same method down a file must not.
 
 Keep links at natural-key level so they survive different chunk partitions. Examples are java:package.Class#method(Type), api:GET /owners/{ownerId}, table:PUBLIC.OWNERS, ts:path#Class.member, and tf:module:resource_type.name. Define deterministic key normalization and part ordering before implementing parsers.
@@ -172,7 +199,8 @@ Test deterministic output, whole-method boundaries, overload identities, origina
 ```text
 kb init
 kb doctor --json
-kb repo add https://github.com/spring-petclinic/spring-petclinic-rest.git --name petclinic-rest --branch master --groups public
+kb repo add https://github.com/spring-petclinic/spring-petclinic-rest.git \
+  --name petclinic-rest --branch master --groups public
 kb ingest --repo petclinic-rest --json
 kb ingest --repo petclinic-rest --json
 kb search "Where is an owner telephone number validated?" --mode vector
@@ -222,11 +250,13 @@ kb eval --check --json
 
 The last command must return a failing exit code when the strict gate fails. To close M2, first inspect per-question misses and distinguish incomplete labels from ranking errors without changing the frozen comparison. Author separate, source-grounded questions across the intended workplace corpus before tuning; reserve a held-out portion. Evaluate source-type routing, artifact aggregation, lexical candidate quality, and fusion choices as separately named experiments. Report regressions, ties, and uncertainty. Retain vector as default until the approved gate passes. Do not narrow corpus scope, relabel answers, or alter the gate merely to manufacture success.
 
+The reference implementation now provides offline paired comparison (`kb eval-compare BASELINE CANDIDATE`). Recreate it with the report contract in section 19: recompute metrics from rows, report per-type metrics, gains, losses, rank changes and shared misses, and reject incompatible inputs. Its output and errors contain no hits, source or configuration values. Keep the evaluated corpus at its locked commit: tracking a moving branch makes the frozen comparison unrunnable when upstream changes. Explicit source pinning remains a required follow-up, distinct from the completed comparison command.
+
 ## 7 M3 incremental sync and crash recovery
 
 Implement the queue before the watcher. Enqueue work, claim it with a short committed transaction and SKIP LOCKED, then hold a session-level advisory lock for repository ownership during long model work. Use a separate short transaction for publication. Holding a database write transaction throughout inference creates avoidable locks and failure exposure. Bound retries, historically to three attempts. Deduplicate pending work while permitting one follow-up when an active job receives a newer update.
 
-Resolve the fetched head and compare it to the published watermark. If unchanged, return without new embeddings. If the old commit is not an ancestor of the new head, reconcile the entire tree by Git blob SHA. Parse NUL-delimited Git change records so spaces, Unicode, renames, and embedded newlines remain valid paths.
+Resolve the repository's target revision and compare it to the published watermark. Branch-following sources resolve the fetched head; a future fixed-commit source must retain its configured commit regardless of branch movement. If the resolved revision is unchanged and publication policy and access groups are current, return without new embeddings. A same-commit policy or ACL change must still refresh publication correctly. If the old commit is not an ancestor of the new target, reconcile the entire tree by Git blob SHA. Parse NUL-delimited Git change records so spaces, Unicode, renames, and embedded newlines remain valid paths.
 
 For additions and modifications, scan the pinned snapshot before using changed files. Reparse affected files and any cross-file dependents. Compare chunk IDs and content hashes to the published set. New or changed content gets a new embedding; equal content updates commit and citation metadata only. Deletions and old rename paths retire their chunks and embeddings. Rebuild source-file edges, retire dependent summaries, refresh citation-derived state, update file blobs, and move the watermark atomically.
 
@@ -244,6 +274,9 @@ Watch should reconcile on startup and daily, poll at the configured interval, an
 - Termination after vector caching leaves the watermark unchanged; retry publishes one coherent generation.
 - Two workers cannot own the same repository concurrently; unrelated repositories can progress.
 - An API contract or imported environment edit re-derives dependent links even if the consumer source file did not change.
+- Adding, deleting or introducing an ambiguous alternative imported module re-derives unchanged Python callers; link-only changes reuse existing embeddings.
+- A parser or scanner policy change on the same commit refreshes publication. Reverting a policy after a crash must not validate the old generation through a leftover marker.
+- A same-commit group change refreshes chunk and embedding access without publishing mixed permissions.
 - Restricted groups see no unauthorized results in any retrieval mode after an update.
 
 ```text
@@ -319,7 +352,8 @@ Store relationships such as calls, contains, uses_type, implements, reads, write
 Use cycle detection, deterministic traversal, authorization at returned chunks, and citation deduplication. Expose a result limit and warn when reached; never silently truncate. On Petclinic the Angular client is six hops from the owners table. An undirected walk expands through a hub and reaches the cap too early; the directed walk historically returned the required path below 500 results.
 
 ```text
-kb repo add https://github.com/spring-petclinic/spring-petclinic-angular.git --name petclinic-angular --branch master --groups public
+kb repo add https://github.com/spring-petclinic/spring-petclinic-angular.git \
+  --name petclinic-angular --branch master --groups public
 kb ingest --repo petclinic-angular --json
 kb impact "table:PUBLIC.OWNERS" --hops 6 --json
 ```
@@ -363,27 +397,13 @@ kb sync --repo kb-context --json
 kb context-pack --domain owners --restale
 ```
 
-The sync shown here occurs after a deliberate human-reviewed merge. A draft branch is not automatically merged. In the personal build 18 owners rules were drafted, and some overclaimed behavior, including deletion semantics. The branch remains unmerged. Automated tests prove verification and staleness mechanics; a human-approved live pack is still a separate outstanding acceptance step.
+The sync shown here occurs after a deliberate human-reviewed merge. A draft branch is not automatically merged. In the reference build 18 owners rules were drafted, and some overclaimed behavior, including deletion semantics. The branch remains unmerged. Automated tests prove verification and staleness mechanics; a human-approved live pack is still a separate outstanding acceptance step.
 
 For a safe demonstration, author a small reviewed rule from public source, verify every condition and exception, merge through the intended review path, ingest, then change one cited method in a disposable test repository. Assert that the rule becomes stale, unchanged cited content stays verified across commits, and restoring or reviewing new citations follows the intended workflow.
 
-## 12 Chronological implementation record and lessons
+## 12 Transferable implementation and operating lessons
 
-M0 established managed Python, local Postgres and pgvector, configuration precedence, migration integrity, reader policies, doctor, artifact checks, and local worker staging. The first recorded integrated run passed 47 tests. Cold starts from the Windows mount led to moving runtime tools and data to Linux storage. The local network bridge was introduced without changing global firewall or WSL settings.
-
-M1 connected real Git snapshots, scanning, Java parsing, headers, Ollama embeddings, loading, and cited retrieval. It reached 87 tests. Re-ingestion reused every vector, a planted fake token was redacted before embedding, and a failed run preserved the published generation.
-
-M2 added keyword search, exact and approximate symbols, RRF, a 30-question frozen development set, fair source-overlap baseline scoring, corpus locks, and report provenance. It reached 108 tests. Unconditional hybrid failed the strict gate. Symbol gating improved development MRR without establishing held-out recall improvement.
-
-M3 added queue ownership, committed claims, session locks, atomic incremental publication, NUL-safe diffs, force-push reconciliation, daily reconciliation, and bounded retries. It reached 133 tests. Live unchanged sync, reconcile, and one-shot watch generated zero embeddings.
-
-M4 added structured generation, summary caches and provenance, an optional offline CPU reranker, and atomic model re-embedding. Measurements rejected enabling summaries and reranking. A stale local worker consuming memory caused generator startup failures; checking process ownership and arguments identified it without restarting global services.
-
-M5 added the remaining parsers and links, then corrected real-corpus assumptions about generated controllers, imported Angular environments, route aliases, and path parameters. The early recovery baseline was 292 tests; the completed M5 run passed 346. Four missing parser goldens were added. Artifact aggregation fixed split parts flooding search. The directed six-hop impact path passed live. New source types also exposed retrieval regressions that remain visible in the record.
-
-M6 added the six-tool MCP service, client launch configurations, protocol-clean output, authorization tests, and local agent acceptance. M7 added vendor pins, PDF tables, registry visibility, context generation, citation validation, and derived staleness. The combined milestone run reached 380 tests, followed by an independent 381-test continuation baseline.
-
-The continuation measured utPLSQL, Terraform, and Oracle parsing; fixed SQLPlus command masking and generated identity detection; rejected SQLGlot generic-command data loss; narrowed operational public-corpus scopes explicitly; corrected Docker bind-mount Git trust; populated Docker vendor data; reran local vendor semantic acceptance; and strengthened source and wheel checks. Additional literal regressions were first reproduced as failures, then fixed. The final recorded historical suite passed 392 tests in 314.92 seconds, with lint, formatting, archive checks, Docker MCP, and live impact checks passing.
+Keep the build log chronological, but organize the reusable guide by decisions and behavior. A new team needs to know what to reproduce, what failed, and what remains uncertain. A growing test count is useful evidence of a specific source revision; it is not a requirement that a fresh implementation have exactly the same number of tests.
 
 ### Lessons to carry forward
 
@@ -404,9 +424,35 @@ The continuation measured utPLSQL, Terraform, and Oracle parsing; fixed SQLPlus 
 
 Use local Ollama workers for bounded implementation or test proposals where practical. The orchestrator defines contracts, reviews proposed files, and independently runs checks. Stage proposals under ignored build directories; never execute model-generated shell commands or apply arbitrary paths automatically. Record model identity, settings, timing, compilation results, accepted changes, and rejected proposals.
 
-Historical drafts from gpt-oss 20b, Granite 3b and 8b, and qwen2.5-coder 14b needed substantial corrections or rejection. Failures included invalid validators, wrong library APIs, assumed-success checks, syntax errors, incorrect archive layouts, and literal-corrupting SQL helpers. Qwen 27b failed CUDA initialization on this machine. The record does not support claiming an accepted autonomous local implementation worker. Local tool-using agents were more successful, though slow and still subject to semantic review.
+Early broad drafts needed substantial corrections or rejection: invalid validators, wrong library APIs, assumed-success checks, syntax errors, incorrect archive layouts, and literal-corrupting SQL helpers. A later revision successfully used local workers for small import-candidate, scope-binding and route helpers after independent checks and concrete repair rounds. Another local model drafted evaluation tests and an implementation whose undefined helper and null-digest handling were corrected during review. This supports bounded local assistance with independent validation, not an assumption of autonomous correctness. A model failing GPU initialization in one configuration does not prove every model of the same size unusable; measure the actual selected model and offload settings.
 
 Use narrow pure-function contracts with known input and output examples and actual API facts. Have the worker propose tests as well as implementation, but keep independent tests that the worker cannot satisfy by merely mirroring its own implementation. Do not silently replace a requested local worker with a cloud agent. If a proposal fails, record the failure and identify orchestrator corrections explicitly.
+
+Make noninteractive worker arguments mandatory and fail immediately when task, model or output location is absent. Retain the raw response envelope before parsing the proposal. Bound context, output, retries and timeout; record actual duration and GPU offload settings. A small worker can run on CPU while model-serving resources are occupied, or use an explicitly selected GPU allocation when idle. Locality alone does not make every prompt suitable for the model or machine.
+
+Validate the test harness itself. One helper checker treated a None return as success and hid real failures; require the expected explicit result and test the checker's rejection paths. Re-run affected acceptance decisions after repairing the harness. Passing a worker-authored test does not replace independently authored behavioral checks.
+
+### Environment and process diagnosis
+
+| Symptom | Check before changing the system | Transferable lesson |
+| --- | --- | --- |
+| Slow scanner or imports | Runtime environment and binary location | Keep high-volume runtime files on the native Linux filesystem in WSL |
+| Integration setup errors | Database recovery, listener, bridge and actual URL from the test process | Process startup is separate from service readiness |
+| Model cold-load timeout | Exact worker processes, RAM and VRAM use, local model response | A stale project worker can starve inference; identify ownership before stopping anything |
+| Task serialization stalls | Plain string versus PowerShell provider metadata | Read model task files with File.ReadAllText before JSON serialization |
+| Nested shell command behaves unexpectedly | PowerShell substitution, path conversion and quoting | Put multi-step work in a script; use one shell for file operations |
+| Git rejects a read-only mount | Worktree and actual .git path ownership | Trust only explicitly configured paths; avoid wildcard trust |
+| Changed source has no runtime effect | Installed module path and image build inputs | A bind mount does not replace an already installed package |
+| CLI returns quickly after ingest | Job ID, claim state, finish time and publication | Queue submission time is not ingestion throughput |
+| Apparent CRLF or citation defect | Raw bytes and actual pinned fixture lines | Verify the problem before changing source or normalizing fixtures |
+
+For file operations, quote paths, preserve NUL-delimited inventories and verify resolved targets before recursive moves or deletion. Detect line endings from bytes instead of a shell-dependent pattern. Avoid constructing shell commands from serialized JSON. Keep literal escape sequences intact when writing code through multiple shells. Check repository authentication before an authorized push, and never expose credentials while diagnosing it.
+
+### Retrieval and coverage diagnosis
+
+Source filters can change usefulness more than an extra ranking stage. In a public application demonstration, numerous configuration translations competed with code; a code filter improved a five-question smoke check from four to five correct top-five hits. That small sample is diagnostic evidence, not general retrieval acceptance. Measure filtering or intent routing as separately named experiments and retain the frozen unfiltered comparison.
+
+Use exact relevance criteria. An accessor in a relevant class is not evidence for a question about the class's validation annotations. Count graph endpoint references separately from endpoint keys with indexed contract chunks. Record matched files emitting zero units separately from exceptions and unmatched files. A parser with no exceptions can still miss the core implementation language or silently omit declarations.
 
 ## 13 Daily operations and release reconstruction
 
@@ -432,7 +478,7 @@ For integration tests, supply the new suite's explicit disposable URL and consen
 
 ### Release contents and exclusions
 
-Independently build the wheel and source archive. Verify all implementation modules, numbered migrations, default configuration, scanner policy, generated-parser notices, public fixtures, corpus/evaluation inputs, bootstrap scripts, container launch inputs, and MCP client examples. Historical final verification covered 71 Python modules and three migrations; derive new counts instead of copying them.
+Independently build the wheel and source archive. Verify all implementation modules, numbered migrations, default configuration, scanner policy, generated-parser notices, public fixtures, corpus/evaluation inputs, bootstrap scripts, container launch inputs, and MCP client examples. The latest reference check covered 79 modules and three migrations; derive new counts from the release tree instead of hard-coding them.
 
 Reject environment files beyond the intentional example, credentials, local profiles, build directories, model data, virtual environments, worker transcripts, raw source snapshots, caches, and private draft context. Add negative archive tests by injecting an environment file or removing an implementation module. Compare archive contents to the current tree and record hashes after the evidence record is final.
 
@@ -456,7 +502,7 @@ Complete the following in order and record actual commands, evidence paths, limi
 
 ### Work remaining for full acceptance
 
-The immediate product milestone is M2 quality closure: establish separate held-out evidence and demonstrate the specified unconditional hybrid recall improvement without changing the frozen gate. Broad parser coverage, live human context-pack review, and enterprise security and operational decisions remain separate work. They cannot be closed by a passing unit suite or by this document.
+First implement explicit evaluation commit pins and restore the locked snapshot so the existing gate can run again. Then pursue M2 quality closure with independently labeled held-out evidence and the specified unconditional hybrid recall improvement, keeping the frozen gate unchanged. Kotlin/JavaScript resolved links, unsupported SQLite forms, broader legacy parser coverage, live context-pack review, and enterprise security and operations remain separate milestones. A passing unit suite does not close these items.
 
 ## 15 Prompts for an approved workplace coding agent
 
@@ -484,18 +530,156 @@ After implementing the authorized milestones, run the meaningful unit and real-s
 
 ## 16 Evidence provenance
 
-The historical figures in this guide come from the project's immutable local build specification and its November 11 to 12 build-status, learnings, and runbook records, checked against configuration, migrations, dependency declarations, public-corpus manifest, and local acceptance reports. Development evaluation labels and corpus locks are separate tracked inputs; detailed runtime reports remain ignored local data.
+The reference figures in this guide cover November 11 through November 14, 2026. They come from the immutable build specification, build-status, learnings, runbook and revision records, checked against configuration, migrations, dependency declarations, public-corpus manifests and local reports. They are reported historical evidence; this documentation update does not claim to have rerun the pipeline suite. Development labels and corpus locks are separate tracked inputs. Detailed runtime reports and worker transcripts remain local ignored data rather than workplace handoff attachments.
 
 Public reconstruction references are the official projects for Ollama, pgvector, tree-sitter-language-pack, SQLGlot, ANTLR grammars, the selected MCP Python SDK, PyMuPDF, and sentence-transformers; the approved package versions and licenses must be checked in the workplace dependency review. Public source examples are spring-petclinic/spring-petclinic-rest, spring-petclinic/spring-petclinic-angular, terraform-aws-modules/terraform-aws-vpc, utPLSQL/utPLSQL, and oracle-samples/db-sample-schemas. Their recorded pins and bounded ingestion scopes appear above. No personal repository access is required to use the contracts and checks in this guide.
 
-## 17 Final workstation verification on November 13
+## 17 Latest reference validation and remaining limits
 
-The final handoff work restored Docker Desktop, allowed Postgres to finish recovery, restarted the WSL loopback bridge in a persistent session, and checked the actual endpoints. An initial full-suite attempt before bridge readiness produced 317 unit passes and 75 integration setup errors; it is not accepted as a passing validation run. The standalone unit run passed all 317 tests. Both WSL and Docker doctor subsequently passed all 10 checks against the actual configured Qwen embedding and generation models.
+| Area | Latest recorded evidence | Meaning for a workplace rebuild |
+| --- | --- | --- |
+| Full regression | 568 passed in 367.88 seconds; 487 unit and 81 database tests | Re-run equivalent behavior against the new implementation and disposable database |
+| Focused completion recheck | 117 Python-link, evaluation and CLI tests passed | R1 and R2 are complete rather than pending proposals |
+| Static checks | Ruff lint, formatting and Git whitespace checks passed | Protect authored fixtures from source autofixes |
+| Package checks | Offline wheel/source build; 79 modules and three migrations verified | Derive inclusion requirements from the actual release tree |
+| Runtime checks | Docker and WSL doctor each 10 of 10; installed files matched checkout | Check the installed package, not just the source directory |
+| Publication policy | Registry version 23; five Docker and six WSL repositories current | Refresh policy after parser changes and reuse content-identical vectors |
+| Retrieval quality | Strict M2 recall gate remains unmet | Implementation tests and doctor do not prove rank quality |
+| Live frozen evaluation | Refuses corpus mismatch after upstream branch movement | Add enforced commit pins before treating the gate as reproducible |
+| Reviewed context | Draft generated; live review branch unmerged | Human verification remains an independent step |
 
-After service readiness was established, the complete suite passed all 392 tests in 308.61 seconds, with the 75 real-database integration cases included. Ruff checks passed, all 126 checked files were already formatted, and the Git whitespace check passed. This run confirms the current implementation's tested behavior; it does not override the separate failing retrieval gate or outstanding human review.
+The registry number, repository count, module count and timings identify the reference evidence only. They are not constants to embed in the new system. Earlier 392-test and 451-test runs describe earlier implementation phases. The most recent recorded full suite is the 568-test run; no subsequent pipeline behavior change was recorded before its focused completion recheck.
 
-The official MCP client listed all six tools and verified the version 2 registry, documents, visible adapter, citation-bearing search, and exclusion of version 3 from ranked vendor results. Protocol stderr was empty. A new depth 6 impact walk returned 388 cited results below the 500-result bound, including the Owner entity, repository, controller, operation, and Angular service.
+The last comparable frozen runs measured baseline Recall at 10 of 0.9000, AST vector 0.9667, unconditional hybrid 0.9000, and symbol-gated hybrid 0.9667. They predate the live corpus drift and remain usable for compatible offline comparison. Do not claim these measurements describe the newer branch-head index.
 
-The frozen evaluation ran all four variants on the same locked corpus. It returned a failing exit code for the strict recall gate, as required: baseline recall 0.9000, vector 0.9667, unconditional hybrid 0.9000, and symbol-gated hybrid 0.9667. No retrieval defaults, question labels, source scopes, or thresholds were changed. The next quality milestone remains a separately evaluated improvement, with held-out questions prepared before selecting new settings.
+## 18 Extending language coverage through shared structure
 
-A local qwen2.5-coder 14b worker supplied a bounded handoff review in about 173 seconds. Its generic checklist and its incorrect suggestion about disabled optional features were not applied. The final guide was authored and checked by the orchestrator against the implementation record. Worker responses and test output remain local ignored evidence, not email attachments.
+The language gap was in pipeline integration. The already pinned Tree-sitter bundle could load Python, Kotlin and JavaScript grammars, but the registry did not dispatch those file types into the chunk, hash, citation, graph and publication contracts. An AST is a representation of syntax produced by a language grammar. The cAST approach supplies a reusable recursive split and merge algorithm; each language still needs a grammar and an adapter. Grammar availability does not establish complete parsing or semantic graph coverage. The public algorithm reference is https://arxiv.org/abs/2506.15655.
+
+### Reconstruction steps in the order implemented
+
+1. Inventory file extensions in a pinned, approved source snapshot. Run the secret gate first. Count matched files, files emitting chunks, unmatched files, exceptions, source definitions and emitted units separately. A document-only success can conceal a missing implementation language.
+2. Write authored fixtures and an observed failing test for a shared range engine. Adapt concrete syntax nodes to nonempty byte ranges and ordered children. Assign comments and whitespace gaps to adjacent children so splitting preserves every original byte. Recursively divide an oversized node, then greedily merge adjacent ranges toward the soft target. Include all headers and repeated context when checking the hard token budget. Preserve an intact child that fits the hard bound. Reject a terminal node that cannot fit; never truncate it. Bound input size and tree depth, and sanitize failures.
+3. Give a local worker a narrow packing contract with exact examples for gaps, overlapping ranges, soft budgets and byte preservation. Review its proposed file before applying it. In this run local Qwen 14b ignored the merge budget and accepted disconnected ranges; independent tests rejected the proposal. The orchestrator corrected the helper and validated the implementation. This remains evidence that local proposals require review, not an autonomous-worker success claim.
+4. Register Python first. Parse with Python AST for lexical definitions and with its concrete grammar for byte boundaries. Emit module and class outlines, functions, async and nested definitions, constants and executable module blocks. Keep definition keys independent of line numbers and commits. Remove function bodies from outlines so one ordinary method edit changes one embedding. Hash AST structure and comments so indentation changes remain significant while formatting alone reuses vectors. Retain original source ranges when a rendered outline or repeated signature supplies context.
+5. Add conservative Python links from known modules and lexical call targets, record missing source dependencies for later re-derivation, and support literal Flask application routes. Test shadowed arguments, local imports, enclosing writes, duplicate module names and wildcard imports. Apply generated-file exclusion during cross-file metadata extraction as well as dispatch. Omit unresolved receivers and unregistered Blueprint paths. Repeated module assignments need distinct identities. Ambiguous duplicate function identities fail explicitly. Resolve names through Python's scope chain: count lambda parameters, exception aliases, match captures, walrus and comprehension targets as bindings; evaluate decorators and defaults in the enclosing scope; never let a class body shadow its methods' globals; trust a module name only when it has exactly one binding. Link `self.method()` only from an undecorated instance method to a method bound once by `def`. Record root and `src/` module and package candidates for every dotted import prefix, and never fall back from an ambiguous module to its package. Emit Flask routes only for direct module-level functions with a single literal rule and known methods. Prove with real database sync tests that adding, removing or duplicating an imported module re-derives an unchanged caller with zero new embeddings.
+6. Address oversized HTML separately. Keep the existing identity for small templates. Partition large templates through HTML nodes, injecting JavaScript or CSS structure into script and style text only when the corresponding grammar parses cleanly. Prove exact reassembly, Unicode preservation and original citation bounds. An invalid injected tree does not justify invented semantic structure.
+7. Add thin Kotlin and JavaScript adapters over the same range engine. Register Kotlin source and Gradle Kotlin scripts, plus JavaScript, JSX and the common module extensions. Emit declaration and source units with containment; distinguish Kotlin overloads by parameter types. Retain JavaScript AST structure in hashes because a newline after return can change automatic semicolon insertion. Tag recovered syntax as parse_fallback rather than claiming a resolved declaration. Resolved Kotlin and JavaScript import, call and API graphs are still separate future work.
+8. Parse embedded SQLite declarations explicitly. Require a sqlite3 import as the dialect signal and a standalone static string whose original spelling maps directly to its decoded value. Tokenize SQL to find statement boundaries without splitting literal semicolons; parse supported CREATE TABLE statements with the pinned SQL parser. Emit database chunks with the owning Python definition as parent and original Python line citations. Scope keys to the lexical declaration owner rather than claiming a known runtime database. Link foreign-key references only when the destination is proven in that scope. Omit dynamic SQL, escaped strings without exact mapping and unsupported declarations, and report coverage counters. Virtual table syntax needs an additional adapter; the official reference is https://www.sqlite.org/fts5.html. No SQL or application code executes during this process.
+9. Run deterministic golden checks and real database tests before accepting the extension. Exercise the complete scan, parse, embed, publish, search and sync path with authored source. Prove zero new vectors on repeat, one vector for one ordinary method edit, no vectors for formatting alone, group denial, current commit citations and retention of the previous generation after a planted model failure. Keep the retrieval quality gate separate from parser tests.
+10. Build and verify the wheel, source archive and Docker image with the new adapters. Rebuild the container image because a read-only source mount does not update its installed Python package. Re-parse published repositories under the new parser policy; reuse unchanged vectors and preserve atomic publication. Do not edit publication markers to bypass freshness checks.
+
+### Measured coverage and limits
+
+At the language-extension stage, the regression suite passed 451 tests in 355.81 seconds, including 373 unit and 78 real-database cases. The database tests exercise one-method embedding reuse for Python, Kotlin and JavaScript. The image was rebuilt with the generated-file exclusion fix, both runtime doctors passed, and policy refresh reused unchanged vectors. The later R1/R2 revision raised the complete suite to 568 tests, as recorded in section 17.
+
+An isolated local compatibility audit of a Python server and an Android project produced 790 and 341 candidate chunks respectively. All 42 Python files, four JavaScript files, nine HTML templates, 18 Kotlin source files and three Gradle Kotlin scripts parsed without exceptions. Every candidate citation stayed within its original source file, all private ACLs propagated, and maximum embedding texts were 1354 and 727 tokens against a hard bound of 1500. The Android result includes 324 code chunks. These are compatibility measurements, not retrieval recall or semantic-link precision.
+
+The server audit extracted 13 SQLite table declarations from seven candidate literals. Two virtual-table statements and one other CREATE statement remained unextracted and were reported. Their source remains in Python code chunks; they do not receive a fabricated database declaration. Dynamic expressions, escaped literal mappings, deeper runtime dispatch and unresolved graph links require explicit future adapters and tests. No private implementation bodies were sent to cloud AI, imported or executed, embedded, or registered in a shared public index. Temporary snapshots were removed, and both source checkouts remained unchanged.
+
+The final acceptance record must retain these limits even when all regression tests pass. Universal language support, a measured retrieval improvement and enterprise readiness do not follow from registering additional grammars.
+
+## 19 Reproducing the Python and evaluation corrections
+
+These two correction milestones are complete in the reference implementation. Include their acceptance behavior in a workplace reconstruction rather than repeating the original defects. Use new authored examples and disposable repositories; no private application is required.
+
+### Python binding and route precision
+
+Treat name resolution as a proof obligation. Record every binding in the relevant scope before deciding that an imported name or receiver identifies a call target. Preserve supported ordinary imported calls, instance calls, nested calls and literal framework routes while omitting uncertainty. This is a deliberate precision tradeoff; it is not measured universal Python correctness.
+
+| Case | Expected behavior and regression check |
+| --- | --- |
+| Lambda parameters, exception aliases and match captures | A shadowed import produces no call edge |
+| Walrus targets, comprehension targets and conditional bindings | Do not reuse a same-named global target through an uncertain scope |
+| Rebinding through global or wildcard imports | Omit affected uncertain targets, including writes outside the local function |
+| Class body names | They are not enclosing lexical bindings for ordinary methods |
+| Decorators and default arguments | Resolve calls in the enclosing scope where the header executes |
+| Instance receiver | Link only an undecorated method with an ordinary self parameter to a method bound once by def; omit receiver or attribute rebinding |
+| Static methods, class methods and decorated receivers | Do not assume that a parameter named self establishes an instance |
+| Flask application | Require a proven absolute Flask import and an application assigned once |
+| Flask route decorator | Require a direct module-level function, one literal rule and known methods; reject uncertain unpacking and methods on verb shortcuts |
+| Positive retention | Keep ordinary imports, supported receivers, stacked literal routes and valid method aliases |
+
+Cross-file dependency tracking must record possible future sources as well as the currently resolved source. For every dotted import prefix, record module-file and package-initializer candidates in both the repository root and the supported src root. For example, a prefix pkg.helpers has root and src alternatives for pkg/helpers.py and pkg/helpers/__init__.py, alongside candidates for earlier prefixes. Resolve relative candidates within the importing package, preserve valid repository roots with non-identifier directory names, and reject escaping paths. Apply generated-file and path exclusions before parsing dependency metadata as well as during normal dispatch.
+
+If the longest module candidate is ambiguous, omit the link; do not fall back to its package and invent a plausible target. An ambiguous module contributes no symbols. Keep these integration checks:
+
+1. Ingest a caller with a missing imported submodule. Add the submodule beside an existing package, then sync. The unchanged caller gains its proven link; only newly introduced content needs embeddings.
+2. Remove that submodule, then sync. The caller loses the link without re-embedding its unchanged content.
+3. Add a competing source-root module so resolution becomes ambiguous. The old link disappears. Remove the competitor and verify that the link returns with zero new embeddings.
+4. Add an excluded generated dependency containing invalid Python. Metadata extraction must honor the exclusion and must not parse it.
+
+Observe the failing assertions before implementing each correction. A graph policy version bump must refresh published links, while unchanged content hashes retain vectors. Verify graph results, citation commits, embeddings generated and reused, and the published watermark with real database tests.
+
+### Offline paired evaluation diagnostics
+
+The comparison command consumes two saved evaluation reports and needs no database, model service or source checkout. It diagnoses a ranking change; it does not execute searches, certify statistical significance or decide the strict acceptance gate.
+
+```text
+kb eval-compare BASELINE_REPORT.json CANDIDATE_REPORT.json --json
+```
+
+Validate each input before comparing. Require nonempty report provenance, positive run identity, a locked corpus, valid label and implementation hashes, index identity, embedding configuration, cutoff, question count and unique question IDs. Check question types, finite numeric values, nonnegative latency, binary hit values and reciprocal ranks consistent with ranks inside the cutoff. Booleans must not pass as numeric scores. A model_digest field, when present, must be nonempty; an explicit null is malformed.
+
+Require equal label hash, corpus commits, indexed generation identity, embedding model and settings, cutoff, optional model digest, and question-ID-to-type mapping. Different pipeline hashes and variant names are allowed because the purpose is to compare a controlled implementation change on the same inputs. Reject a dropped question, changed type, incompatible corpus, different index or asymmetric digest provenance. Do not compare earlier index generations merely because the questions have the same names.
+
+Recompute metrics from the question rows rather than trusting report summaries. Return overall and per-type metrics, deltas, gained hits, lost hits, improved ranks, regressed ranks and shared misses. Never echo source bodies, hit payloads, connection settings or arbitrary configuration in output or errors. Bound input file size; the reference CLI uses 20 MB. Use fixed sanitized malformed-input and incompatible-input errors.
+
+Test both baseline and candidate validation independently. A test that mutates both sides together can conceal a compatibility defect. Include invalid latency, NaN and infinity, booleans, duplicate or missing questions, inconsistent reciprocal ranks, null digests, changed provenance, forged aggregate summaries and sensitive extra fields. Test actual CLI exit codes and absence of sensitive text.
+
+On compatible saved reference runs, symbol gating preserved recall and improved MRR by about 0.036 through three exact-name rank improvements, with no lost hits. Unconditional hybrid reduced recall by about 0.067 and MRR by about 0.099 relative to vector, losing two questions. The lesson is to inspect which question types changed before choosing a ranking experiment. Those development results remain separate from held-out evidence.
+
+## 20 Remaining milestones and their acceptance contracts
+
+The following are planned work, not capabilities established by the preceding passing tests. Implement one bounded milestone at a time and record a separate decision for its acceptance.
+
+### Enforced evaluation revision pins
+
+Give evaluation repositories an explicit fixed-commit policy while preserving normal branch-following behavior for ordinary sources. Do not rely on the current remote branch temporarily matching a recorded SHA. Do not repair drift by changing the frozen labels or corpus lock.
+
+Write tests first for initial registration, ingest, sync, reconcile, watcher startup, queued execution and retry after failure. Advance the upstream branch and verify that a pinned repository still publishes its configured commit, while an unpinned control follows the new branch. Cover unavailable commits, invalid revision values, force-pushed branches, policy changes on the same commit and pin changes with an atomic watermark. No failure may silently fall back to a newer head. Record the commit resolved by every entry path.
+
+After enforcement exists, restore the locked evaluation source through the supported ingestion path, refresh its publication policy, and run the unchanged evaluation gate. Record a failed quality result honestly. This milestone restores reproducibility; it does not promise a retrieval improvement.
+
+### Held out measurement and one retrieval experiment
+
+Create independently labeled questions across the intended artifact types before selecting a ranking change. Keep the existing development labels and thresholds frozen and retain separate held-out results. Improve evaluation provenance with a deterministic implementation-file manifest and the actual embedding-model digest. These provenance improvements are still follow-up work; optional digest comparison does not prove that existing report generation captures a model's downloaded identity.
+
+Change one ranking behavior per variant, such as lexical candidate construction or source-type routing. Measure aggregate results, per-type gains and regressions, latency and shared misses. Report the strict existing gate and the held-out result separately. A tiny smoke set or a useful exact-symbol result is insufficient evidence to accept unconditional hybrid.
+
+### Language and legacy coverage
+
+Add Kotlin and JavaScript import, call and API resolution one adapter at a time, with negative ambiguity fixtures, cross-file dependency tests and a manually checked precision sample. Structural containment already exists; resolved graph semantics require additional proof.
+
+Persist SQLite coverage counters in normal ingestion reports, then add one supported CREATE form per fixture-driven milestone. Virtual tables require their own handling. Do not execute SQL to discover schema behavior. Broader PL/SQL, Oracle and oversized Terraform support likewise needs complete-unit checks and explicit unsupported cases; reducing exception counts by dropping syntax is unacceptable.
+
+### Reviewed business context and workplace deployment
+
+Have a person inspect source-backed rule conditions and exceptions before merging a live pack. Prove verification and staleness through the intended review path. Before multiple users or production workloads, resolve enterprise identity-to-group mapping, hidden graph traversal, source access policy, backup restoration, monitoring, concurrency and load requirements. These are separate acceptance areas rather than consequences of a successful local demo.
+
+### Reusable agent task contract
+
+For each implementation task, give the agent the milestone objective, allowed paths, existing interfaces, invariants, representative fixtures, required negative cases, local worker policy, allowed runtime services and exact completion checks. Ask for observed failures before fixes and independently executed checks afterward. Require a record of rejected worker proposals, orchestrator corrections, limitations and the next milestone. Preserve the original specification and existing unrelated changes. Keep downloads in bootstrap and Bedrock disabled unless explicitly authorized.
+
+A suitable next task is: implement only enforced evaluation revision pins; preserve branch-following sources; write upstream-movement and watcher tests first; restore the frozen snapshot through normal publication; run the unchanged gate; record both reproducibility and quality outcomes. Do not combine that task with ranking tuning or new language links.
+
+## 21 Release evidence and document maintenance
+
+Make the handoff reproducible from tracked inputs. Each release record should identify the source commit, any uncommitted diff hash, dependency lock hash, interpreter and package versions, image digest, parser and scanner policies, corpus revisions, label hashes, embedding-model identity, effective variant settings and publication generations. Include actual commands, timestamps, exit codes, suite counts and evidence locations. Record skipped tests and missing services explicitly. Hash the built wheel, source archive and installed files against the same source snapshot.
+
+Verify the installed package from inside each runtime: resolve its actual module location, compare hashes for changed modules and registry dispatch, then check publication freshness for every registered repository. A successful build command alone does not establish that the watcher is running the new image. Reconcile through the normal job path after a parser-policy change; unchanged content should reuse embeddings. Never rewrite freshness markers to bypass the policy.
+
+Use this final release sequence after the authorized milestone checks pass:
+
+1. Record the exact source state, including uncommitted changes. Preserve unrelated work. A dirty checkout must not be described as a reproducible committed release.
+2. Check service readiness from the runtime, run doctor and initialization, and supply an explicit disposable test database for integration tests.
+3. Run meaningful unit and real-service regressions, lint, formatting and whitespace checks. Protect authored parser fixtures from automatic rewrites. Re-run affected checks after a genuine implementation change.
+4. Build archives offline. Derive required modules and migrations from source. Verify notices, fixtures, corpus inputs, defaults and launch files; exercise negative inclusion and exclusion cases.
+5. Refresh the installed runtime, compare package hashes, and verify parser policy and coherent repository publication. Separate embeddings caused by upstream source edits from those caused by a policy change.
+6. Run the official MCP client, access-denial cases, a cited impact path and semantic agent checks. Run the frozen retrieval gate on its exact locked inputs and preserve any failure.
+7. Update the build log, learnings, operations runbook and portable guide. Record the next milestone and human review items. Do not claim the documentation refresh reran historical implementation checks.
+8. Generate shareable documents from the updated source. Compare exported text with the source, scan for personal paths and credentials, inspect metadata, render every page and review the page images. An older Word or PDF export is not current simply because its filename is unchanged.
+
+Keep the tracked Markdown as the authoritative portable source and generated exports in ignored output directories. Track a manifest linking source revision or document hash, export hash, build command and verification result. If a renderer is unavailable, state which format remains unverified and deliver a verified format. Do not mark visual QA complete based solely on successful text extraction.
+
+For a new workplace implementation, write its own dated evidence section and preserve the reference measurements as labeled background. This keeps useful lessons while preventing historical passes, parser compatibility counts or model self-reports from becoming unsupported claims about the new build.

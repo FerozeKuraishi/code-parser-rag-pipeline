@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="600" viewBox="0 0 1240 600" role="img" aria-labelledby="title desc">
+  <title id="title">Part II — Six-Stage Atomic Ingestion, Secret Redaction, and Vector Cache Pipeline</title>
+  <desc id="desc">Detailed six-stage ingestion workflow showing crash-recoverable advisory job lease, git archive export and coordinate-based gitleaks secret redaction, dependency-expanded AST parsing, Postgres-first vector caching, single-transaction COPY publication swap, and SHA-256 policy markers.</desc>
+  <defs>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#D97706"/>
+    </marker>
+  </defs>
+
+  <rect width="1240" height="600" rx="20" fill="#F4F8FA" stroke="#D5E3E8"/>
+
+  <g font-family="Segoe UI, -apple-system, Arial, sans-serif">
+    <rect x="36" y="26" width="144" height="24" rx="12" fill="#CCFBF1"/>
+    <text x="108" y="43" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="1.2" fill="#0F766E">PART II · DEEP DIVE 1</text>
+    <text x="194" y="45" font-size="24" font-weight="800" fill="#0F2937">Six-Stage Ingestion, Secret Gate &amp; Atomic Publication</text>
+    <text x="36" y="73" font-size="15" fill="#4B6777">Write transactions are never held open during secret scanning or model inference; failed runs leave the live generation untouched.</text>
+
+    <!-- ROW 1: STAGES 01, 02, 03 -->
+    <!-- Stage 01 -->
+    <rect x="36" y="98" width="368" height="190" rx="14" fill="#FFFFFF" stroke="#CBDCE2" stroke-width="1.5"/>
+    <rect x="54" y="116" width="84" height="24" rx="12" fill="#E0F2FE"/>
+    <text x="96" y="133" text-anchor="middle" font-size="12" font-weight="800" fill="#0369A1">STAGE 01</text>
+    <text x="150" y="134" font-size="17" font-weight="800" fill="#0F2937">Lease &amp; Commit Pin</text>
+    <text x="54" y="164" font-size="13.5" fill="#334155">• Claim kb_job with FOR UPDATE SKIP LOCKED</text>
+    <text x="54" y="187" font-size="13.5" fill="#334155">• Hold session pg_try_advisory_lock(kb-job:repo)</text>
+    <text x="54" y="210" font-size="13.5" fill="#334155">• COMMIT claim before any Git or model I/O</text>
+    <text x="54" y="233" font-size="13.5" fill="#0F766E" font-weight="600">• Enforce pinned_sha if set; else origin/branch</text>
+    <rect x="54" y="248" width="332" height="26" rx="6" fill="#F1F5F9"/>
+    <text x="66" y="266" font-size="12" font-family="Consolas, monospace" fill="#475569">Fast-forward: git diff -z -M | Else: reconcile</text>
+
+    <!-- Stage 02 -->
+    <rect x="436" y="98" width="368" height="190" rx="14" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.8"/>
+    <rect x="454" y="116" width="84" height="24" rx="12" fill="#FEF3C7"/>
+    <text x="496" y="133" text-anchor="middle" font-size="12" font-weight="800" fill="#B45309">STAGE 02</text>
+    <text x="550" y="134" font-size="17" font-weight="800" fill="#78350F">Fail-Closed Secret Gate</text>
+    <text x="454" y="164" font-size="13.5" fill="#78350F">• Export immutable git archive (no symlinks)</text>
+    <text x="454" y="187" font-size="13.5" fill="#78350F">• Unlink *.pem, *.jks, *.p12, *.pfx, .env*</text>
+    <text x="454" y="210" font-size="13.5" fill="#78350F">• Run gitleaks 8.30.1 (--exit-code 42)</text>
+    <text x="454" y="233" font-size="13.5" fill="#B45309" font-weight="700">• span_redact.py redacts exact line/col span</text>
+    <rect x="454" y="248" width="332" height="26" rx="6" fill="#FEF3C7"/>
+    <text x="466" y="266" font-size="12" font-family="Consolas, monospace" fill="#92400E">Re-scan must return 0 leaks -&gt; write scan.json</text>
+
+    <!-- Stage 03 -->
+    <rect x="836" y="98" width="368" height="190" rx="14" fill="#FFFFFF" stroke="#CBDCE2" stroke-width="1.5"/>
+    <rect x="854" y="116" width="84" height="24" rx="12" fill="#CCFBF1"/>
+    <text x="896" y="133" text-anchor="middle" font-size="12" font-weight="800" fill="#0F766E">STAGE 03</text>
+    <text x="950" y="134" font-size="17" font-weight="800" fill="#0F2937">Parse &amp; Dependency Graph</text>
+    <text x="854" y="164" font-size="13.5" fill="#334155">• expand_dependencies() adds callers of edits</text>
+    <text x="854" y="187" font-size="13.5" fill="#334155">• Parse only changed/affected paths (sync mode)</text>
+    <text x="854" y="210" font-size="13.5" fill="#334155">• Carry forward unchanged chunks with new SHA</text>
+    <text x="854" y="233" font-size="13.5" fill="#0F766E" font-weight="600">• Emit typed kb_edge links &amp; MentionIndex hits</text>
+    <rect x="854" y="248" width="332" height="26" rx="6" fill="#F1F5F9"/>
+    <text x="866" y="266" font-size="12" font-family="Consolas, monospace" fill="#475569">Stage chunks.jsonl &amp; edges.jsonl on disk/S3</text>
+
+    <!-- ROW 2: STAGES 04, 05, 06 -->
+    <!-- Stage 04 -->
+    <rect x="36" y="328" width="368" height="196" rx="14" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.6"/>
+    <rect x="54" y="346" width="84" height="24" rx="12" fill="#EDE9FE"/>
+    <text x="96" y="363" text-anchor="middle" font-size="12" font-weight="800" fill="#6D28D9">STAGE 04</text>
+    <text x="150" y="364" font-size="17" font-weight="800" fill="#1E1B4B">PG-First Vector Cache</text>
+    <text x="54" y="394" font-size="13.5" fill="#334155">1. Bulk SELECT from kb_embedding by</text>
+    <text x="70" y="414" font-size="12.5" font-family="Consolas, monospace" fill="#6D28D9">(embed_model, content_hash)</text>
+    <text x="54" y="437" font-size="13.5" fill="#334155">2. Fallback to stage cache for crash recovery</text>
+    <text x="54" y="460" font-size="13.5" fill="#334155">3. Embed only truly new hashes (truncate=false)</text>
+    <rect x="54" y="482" width="332" height="26" rx="6" fill="#F5F3FF"/>
+    <text x="66" y="500" font-size="12" font-family="Consolas, monospace" fill="#5B21B6">1-method edit = 1 embedding (0 S3 N+1 reads)</text>
+
+    <!-- Stage 05 -->
+    <rect x="436" y="328" width="368" height="196" rx="14" fill="#0D2230" stroke="#1E4658" stroke-width="1.8"/>
+    <rect x="454" y="346" width="84" height="24" rx="12" fill="#134E4A"/>
+    <text x="496" y="363" text-anchor="middle" font-size="12" font-weight="800" fill="#5EEAD4">STAGE 05</text>
+    <text x="550" y="364" font-size="17" font-weight="800" fill="#F8FAFC">Atomic COPY Swap</text>
+    <text x="454" y="394" font-size="13.5" fill="#CBD5E1">• Re-verify scan.json &amp; unlink old policy marker</text>
+    <text x="454" y="417" font-size="13.5" fill="#CBD5E1">• pg_advisory_xact_lock + check expected_sha</text>
+    <text x="454" y="440" font-size="13.5" fill="#CBD5E1">• COPY to ON COMMIT DROP staging tables</text>
+    <text x="454" y="463" font-size="13.5" fill="#5EEAD4" font-weight="600">• Retire old rows, swap edges, mark_stale cites</text>
+    <rect x="454" y="482" width="332" height="26" rx="6" fill="#153548"/>
+    <text x="466" y="500" font-size="12" font-family="Consolas, monospace" fill="#7DD3FC">Ensure partial HNSW + advance watermark SHA</text>
+
+    <!-- Stage 06 -->
+    <rect x="836" y="328" width="368" height="196" rx="14" fill="#FFFFFF" stroke="#CBDCE2" stroke-width="1.5"/>
+    <rect x="854" y="346" width="84" height="24" rx="12" fill="#DCFCE7"/>
+    <text x="896" y="363" text-anchor="middle" font-size="12" font-weight="800" fill="#15803D">STAGE 06</text>
+    <text x="950" y="364" font-size="17" font-weight="800" fill="#0F2937">Policy Marker &amp; Housekeeping</text>
+    <text x="854" y="394" font-size="13.5" fill="#334155">• Write publication.json binding generation to:</text>
+    <text x="870" y="416" font-size="12.5" font-family="Consolas, monospace" fill="#0F766E">scanner_sha + parser_sha + budgets</text>
+    <text x="854" y="439" font-size="13.5" fill="#334155">• Persist cross-file dependency graph for sync</text>
+    <text x="854" y="462" font-size="13.5" fill="#334155">• Complete kb_job &amp; release session lock</text>
+    <rect x="854" y="482" width="332" height="26" rx="6" fill="#F1F5F9"/>
+    <text x="866" y="500" font-size="12" font-family="Consolas, monospace" fill="#475569">Daily watch purges retired_at &gt; 30d chunks</text>
+
+    <!-- Arrows connecting stages -->
+    <g fill="none" stroke="#0D9488" stroke-width="2.6" marker-end="url(#arrDark)">
+      <path d="M404 193 H430"/>
+      <path d="M804 193 H830"/>
+      <path d="M1020 288 V308 H220 V322"/>
+      <path d="M404 426 H430"/>
+      <path d="M804 426 H830"/>
+    </g>
+
+    <!-- Footer Invariant Banner -->
+    <rect x="36" y="542" width="1168" height="38" rx="10" fill="#E2F7F2" stroke="#5EEAD4"/>
+    <text x="620" y="566" text-anchor="middle" font-size="14" font-weight="700" fill="#0F514C">CRASH-SAFE INVARIANT: Any exception in Stages 01–05 rolls back cleanly, preserving the prior watermark while caching completed vectors.</text>
+  </g>
+</svg>

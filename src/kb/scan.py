@@ -6,7 +6,10 @@ import json
 import os
 import subprocess
 import tempfile
+from collections import defaultdict
 from pathlib import Path
+
+from kb.span_redact import redact_findings
 
 DENY = ("*.pem", "*.jks", ".env*", "*.p12", "*.pfx")
 EXCLUDED = {"target", "build", "dist", "node_modules", ".git"}
@@ -101,21 +104,28 @@ def scan_snapshot(tree: Path, scanner: str, scanner_config: Path) -> dict:
 
     leaks = findings()
     redactions = 0
-    for item in sorted(leaks, key=lambda item: len(item.get("Secret", "")), reverse=True):
+    by_file: dict[Path, list[dict]] = defaultdict(list)
+    for item in leaks:
         try:
-            file = Path(item["File"])
-            file = file.resolve() if file.is_absolute() else (tree / file).resolve()
+            raw_path = item["File"]
             secret = item["Secret"]
-            if not file.is_relative_to(tree) or not isinstance(secret, str) or not secret:
+            if not isinstance(raw_path, str) or not isinstance(secret, str) or not secret:
                 raise ValueError("Invalid finding")
-            content = file.read_text(encoding="utf-8")
-            if secret not in content:
-                # An overlapping/duplicate finding may already have been redacted.
-                continue
-            redactions += content.count(secret)
-            file.write_text(
-                content.replace(secret, "[REDACTED]" + "\n" * secret.count("\n")), encoding="utf-8"
+            file = Path(raw_path)
+            file = file.resolve() if file.is_absolute() else (tree / file).resolve()
+            if not file.is_relative_to(tree):
+                raise ValueError("Invalid finding")
+            by_file[file].append(item)
+        except (OSError, ValueError, KeyError, TypeError):
+            raise ScanError("Could not safely redact scanner finding") from None
+    for file, file_leaks in sorted(by_file.items()):
+        try:
+            updated, count = redact_findings(
+                file.read_bytes(), file_leaks, is_properties=file.suffix.lower() == ".properties"
             )
+            if count:
+                file.write_bytes(updated)
+                redactions += count
         except (OSError, ValueError, KeyError, TypeError):
             raise ScanError("Could not safely redact scanner finding") from None
     if leaks and findings():

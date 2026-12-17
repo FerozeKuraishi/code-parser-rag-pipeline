@@ -8,18 +8,28 @@ import contextlib
 import io
 import logging
 from collections import Counter
+from functools import lru_cache
 
-import pymupdf
-
-# MuPDF notices would otherwise print to stdout and corrupt JSON or MCP output.
-pymupdf.set_messages(pylogging=True, pylogging_level=logging.DEBUG)
-pymupdf.TOOLS.mupdf_display_errors(False)
-pymupdf.TOOLS.mupdf_display_warnings(False)
 PAGE = "<!-- page {} -->"
 MAX_PAGES = 200
 
 
-def _lines(page, tables):
+@lru_cache(maxsize=1)
+def _pymupdf():
+    try:
+        import pymupdf
+    except ImportError:
+        raise RuntimeError(
+            "PyMuPDF is required to parse vendor PDF documents; install optional PDF support"
+        ) from None
+    # MuPDF notices would otherwise print to stdout and corrupt JSON or MCP output.
+    pymupdf.set_messages(pylogging=True, pylogging_level=logging.DEBUG)
+    pymupdf.TOOLS.mupdf_display_errors(False)
+    pymupdf.TOOLS.mupdf_display_warnings(False)
+    return pymupdf
+
+
+def _lines(page, tables, pymupdf):
     boxes = [pymupdf.Rect(table.bbox) for table in tables]
     for block in page.get_text("dict")["blocks"]:
         for line in block.get("lines", []):
@@ -33,6 +43,7 @@ def _lines(page, tables):
 
 
 def pdf_to_markdown(raw: bytes) -> str:
+    pymupdf = _pymupdf()
     try:
         doc = pymupdf.open(stream=raw, filetype="pdf")
     except (RuntimeError, ValueError):
@@ -45,7 +56,7 @@ def pdf_to_markdown(raw: bytes) -> str:
             # find_tables print()s an advisory to stdout; keep stdout protocol-clean.
             with contextlib.redirect_stdout(io.StringIO()):
                 tables = page.find_tables().tables
-            pages.append((page, tables, list(_lines(page, tables))))
+            pages.append((page, tables, list(_lines(page, tables, pymupdf))))
         # Body size is the size carrying the most characters; larger text is a heading.
         sizes = Counter()
         for _, _, lines in pages:

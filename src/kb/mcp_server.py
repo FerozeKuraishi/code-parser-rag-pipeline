@@ -36,13 +36,14 @@ SourceType = Literal[
     "code", "api", "event", "db", "plsql", "iac", "config", "doc", "vendor", "context", "change"
 ]
 LABELS = {1: "extracted", 2: "inferred", 3: "draft", 4: "verified"}
-INSTRUCTIONS = """Code knowledge base for indexed repositories (Java, TypeScript/Angular, OpenAPI,
-SQL, PL/SQL, Terraform, configuration and docs). Cite every claim with the `citation` field
-(repo@commit:path#Lstart-Lend). `label` says how much to trust content: extracted (source),
-inferred (generated summary), draft (unreviewed), verified (reviewed). Natural keys look like
-java:pkg.Class#method(Type), api:GET /path/{id}, table:SCHEMA.NAME, ts:path#Class.member.
-Use search_code to find code, get_symbol to read a unit, find_dependents for impact,
-get_api_contract to connect an endpoint to its controller and clients."""
+INSTRUCTIONS = """Code knowledge base for indexed repositories (Java, Python, Kotlin,
+TypeScript/Angular, JavaScript, HTML, OpenAPI, SQL, SQLite, PL/SQL, Terraform, configuration
+and docs). Cite every claim with the `citation` field (repo@commit:path#Lstart-Lend). `label`
+says how much to trust content: extracted (source), inferred (generated summary), draft
+(unreviewed), verified (reviewed). Natural keys look like java:pkg.Class#method(Type),
+py:pkg.Class.method, kt:path#Class.method(Type), ts:path#Class.member, js:path#fn,
+api:GET /path/{id}, table:SCHEMA.NAME. Use search_code to find code, get_symbol to read a unit,
+find_dependents for impact, and get_api_contract to connect an endpoint to its clients."""
 INSTRUCTIONS += """ For vendor integration questions, call get_vendor_integration first. Use its
 pinned vendor docs for API request fields and remote error codes, and its adapter link for local
 implementation. Local argument validation alone does not establish the vendor's API errors."""

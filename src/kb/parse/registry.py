@@ -14,6 +14,7 @@ from kb.parse.common import excluded
 from kb.parse.config import ConfigChunker
 from kb.parse.context import ContextChunker
 from kb.parse.ddl import DDLChunker
+from kb.parse.doc_mentions import MentionIndex
 from kb.parse.event import EventChunker
 from kb.parse.hcl import TerraformChunker
 from kb.parse.java import JavaChunker
@@ -22,6 +23,8 @@ from kb.parse.markdown import MarkdownChunker
 from kb.parse.openapi import OpenAPIChunker
 from kb.parse.pdf import pdf_to_markdown
 from kb.parse.plsql import PLSQLChunker
+from kb.parse.python import PythonChunker
+from kb.parse.tree_languages import JavaScriptChunker, KotlinChunker
 from kb.parse.typescript import TypeScriptChunker
 from kb.parse.vendor import RegistryChunker, VendorChunker, vendor_parts
 
@@ -39,8 +42,18 @@ CHUNKERS = (
     VendorChunker,
     RegistryChunker,
     ContextChunker,
+    PythonChunker,
+    JavaScriptChunker,
+    KotlinChunker,
 )
 EXTENSIONS = {
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".cjs",
+    ".kt",
+    ".kts",
+    ".py",
     ".java",
     ".ts",
     ".tsx",
@@ -64,7 +77,9 @@ EXTENSIONS = {
 }
 
 
-GRAPH_VERSION = 2  # v2: generated-contract `exposes` and literal server `route_alias` links.
+# v2: generated-contract `exposes` and literal server `route_alias` links.
+# v3: Python links need proven lexical bindings; import candidates are tracked in both roots.
+GRAPH_VERSION = 3
 
 
 def registry_version():
@@ -149,6 +164,8 @@ class ParserRegistry:
                 extra["related_files"] = self.documents
             elif cls in (OpenAPIChunker, VendorChunker):
                 extra["documents"] = self.documents
+            elif cls is PythonChunker:
+                extra["documents"] = self.documents
             self.parsers[cls] = cls(self.settings, **self.options, **extra)
         return self.parsers[cls]
 
@@ -161,6 +178,12 @@ class ParserRegistry:
             cls = VendorChunker
         elif suffix == ".java":
             cls = JavaChunker
+        elif suffix == ".py":
+            cls = PythonChunker
+        elif suffix in {".js", ".jsx", ".mjs", ".cjs"}:
+            cls = JavaScriptChunker
+        elif suffix in {".kt", ".kts"}:
+            cls = KotlinChunker
         elif suffix in {".ts", ".tsx", ".html"}:
             cls = TypeScriptChunker
         elif suffix == ".tf":
@@ -252,19 +275,16 @@ class ParserRegistry:
             if path in paths:
                 self.dependencies[path] = sorted(set(self.dependencies.get(path, [])) | targets)
         # Exact natural-key mentions only; code fences are data, never instructions.
-        keys = {chunk.nkey for chunk in chunks if chunk.layer == 1}
+        mention_index = MentionIndex(chunk.nkey for chunk in chunks if chunk.layer == 1)
         for chunk in chunks:
             if chunk.repo == repo and chunk.path in paths and chunk.source_type == "doc":
-                for key in sorted(keys):
-                    if key != chunk.nkey and re.search(
-                        r"(?<!\w)" + re.escape(key) + r"(?!\w)", chunk.content
-                    ):
-                        edge = Edge(
-                            src_key=chunk.nkey,
-                            rel="mentions",
-                            dst_key=key,
-                            repo=repo,
-                            path=chunk.path,
-                        )
-                        edges[edge.src_key, edge.rel, edge.dst_key, edge.path] = edge
+                for key in mention_index.find_in(chunk.content, self_key=chunk.nkey):
+                    edge = Edge(
+                        src_key=chunk.nkey,
+                        rel="mentions",
+                        dst_key=key,
+                        repo=repo,
+                        path=chunk.path,
+                    )
+                    edges[edge.src_key, edge.rel, edge.dst_key, edge.path] = edge
         return list(edges.values())

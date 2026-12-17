@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="580" viewBox="0 0 1240 580" role="img" aria-labelledby="title desc">
+  <title id="title">Part I — High-Level System Context and Epistemic Layers</title>
+  <desc id="desc">High-level system context showing source Git repositories, vendor specs, and reviewed business rules entering the fail-closed scan and AST engine, persisted in PostgreSQL with Row-Level Security, powered by swappable model providers, and queried by developers and AI agents via read-only MCP tools.</desc>
+  <defs>
+    <marker id="arrTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#0284C7"/>
+    </marker>
+    <marker id="arrPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#7C3AED"/>
+    </marker>
+  </defs>
+
+  <rect width="1240" height="580" rx="20" fill="#F4F8FA" stroke="#D5E3E8"/>
+
+  <g font-family="Segoe UI, -apple-system, Arial, sans-serif">
+    <!-- Header -->
+    <rect x="36" y="28" width="110" height="24" rx="12" fill="#CCFBF1"/>
+    <text x="91" y="45" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="1.2" fill="#0F766E">PART I · C4 L1</text>
+    <text x="160" y="46" font-size="24" font-weight="800" fill="#0F2937">System Context &amp; Four-Layer Trust Model</text>
+    <text x="36" y="74" font-size="15" fill="#4B6777">Immutable source snapshots become access-controlled, citation-bearing evidence; models never decide permissions.</text>
+
+    <!-- Left Column: Source Inputs -->
+    <rect x="32" y="96" width="256" height="334" rx="14" fill="#FFFFFF" stroke="#CBDCE2" stroke-width="1.5"/>
+    <text x="52" y="124" font-size="12" font-weight="800" letter-spacing="1.6" fill="#476575">01 · PINNED INPUTS</text>
+
+    <rect x="48" y="140" width="224" height="82" rx="10" fill="#F8FAFC" stroke="#94A3B8"/>
+    <text x="64" y="165" font-size="16" font-weight="700" fill="#0F2937">Application Git Repos</text>
+    <text x="64" y="186" font-size="13" fill="#475569">Java · Python · Kotlin · TS · JS</text>
+    <text x="64" y="205" font-size="12" font-family="Consolas, monospace" fill="#0F766E">branch head or pinned_sha</text>
+
+    <rect x="48" y="234" width="224" height="82" rx="10" fill="#F8FAFC" stroke="#94A3B8"/>
+    <text x="64" y="259" font-size="16" font-weight="700" fill="#0F2937">Vendor Specs &amp; Registry</text>
+    <text x="64" y="280" font-size="13" fill="#475569">OpenAPI · Markdown · Ruled PDFs</text>
+    <text x="64" y="299" font-size="12" font-family="Consolas, monospace" fill="#0284C7">registry/&lt;vendor&gt;.yaml pins v2</text>
+
+    <rect x="48" y="328" width="224" height="84" rx="10" fill="#FFFBEB" stroke="#F59E0B"/>
+    <text x="64" y="353" font-size="16" font-weight="700" fill="#78350F">Domain Context Repo</text>
+    <text x="64" y="374" font-size="13" fill="#92400E">Draft branches + merged rules</text>
+    <text x="64" y="393" font-size="12" font-family="Consolas, monospace" fill="#B45309">git merge --no-ff -&gt; Layer 4</text>
+
+    <!-- Center Core Box: KB Platform -->
+    <rect x="324" y="96" width="592" height="334" rx="16" fill="#0D2230" stroke="#1E4658" stroke-width="2"/>
+    <text x="348" y="125" font-size="12" font-weight="800" letter-spacing="1.8" fill="#5EEAD4">02 · CODE KNOWLEDGE BASE CORE (src/kb/)</text>
+
+    <!-- Inside Core: Top Row -->
+    <rect x="346" y="142" width="262" height="114" rx="12" fill="#132F3E" stroke="#F59E0B" stroke-opacity="0.7"/>
+    <rect x="362" y="156" width="98" height="20" rx="10" fill="#422006"/>
+    <text x="411" y="170" text-anchor="middle" font-size="11" font-weight="700" fill="#FCD34D">FAIL-CLOSED</text>
+    <text x="362" y="196" font-size="17" font-weight="700" fill="#F8FAFC">Snapshot &amp; Secret Gate</text>
+    <text x="362" y="217" font-size="13" fill="#CBD5E1">git archive (ignores worktree)</text>
+    <text x="362" y="236" font-size="13" fill="#CBD5E1">gitleaks + span_redact.py</text>
+
+    <rect x="630" y="142" width="264" height="114" rx="12" fill="#132F3E" stroke="#2DD4BF" stroke-opacity="0.7"/>
+    <rect x="646" y="156" width="114" height="20" rx="10" fill="#042F2E"/>
+    <text x="703" y="170" text-anchor="middle" font-size="11" font-weight="700" fill="#5EEAD4">DETERMINISTIC</text>
+    <text x="646" y="196" font-size="17" font-weight="700" fill="#F8FAFC">cAST Parsers &amp; Linkers</text>
+    <text x="646" y="217" font-size="13" fill="#CBD5E1">15+ formats · whole AST units</text>
+    <text x="646" y="236" font-size="13" fill="#CBD5E1">Cross-repo edges &amp; dep map</text>
+
+    <!-- Inside Core: Bottom Row -->
+    <rect x="346" y="274" width="262" height="136" rx="12" fill="#102837" stroke="#38BDF8" stroke-opacity="0.7"/>
+    <text x="362" y="302" font-size="17" font-weight="700" fill="#F0F9FF">PostgreSQL 17 + pgvector</text>
+    <text x="362" y="324" font-size="13" fill="#BAE6FD">• halfvec(1024) partial HNSW</text>
+    <text x="362" y="344" font-size="13" fill="#BAE6FD">• GIN tsvector + pg_trgm symbols</text>
+    <text x="362" y="364" font-size="13" fill="#FDE68A">• Row-Level Security (kb_reader)</text>
+    <text x="362" y="384" font-size="13" fill="#A7F3D0">• Atomic COPY temp-table swap</text>
+
+    <rect x="630" y="274" width="264" height="136" rx="12" fill="#102837" stroke="#5EEAD4" stroke-opacity="0.7"/>
+    <text x="646" y="302" font-size="17" font-weight="700" fill="#F0FDFA">Read-Only Query &amp; MCP</text>
+    <text x="646" y="324" font-size="13" fill="#CCFBF1">• Pre-RRF part-dedup hybrid SQL</text>
+    <text x="646" y="344" font-size="13" fill="#CCFBF1">• 6-hop directional impact walk</text>
+    <text x="646" y="364" font-size="13" fill="#FDE68A">• Server-fixed KB_GROUPS ACL</text>
+    <text x="646" y="384" font-size="12" font-family="Consolas, monospace" fill="#5EEAD4">repo@sha:path#Lstart-Lend</text>
+
+    <!-- Right Column: Consumers -->
+    <rect x="952" y="96" width="256" height="334" rx="14" fill="#FFFFFF" stroke="#CBDCE2" stroke-width="1.5"/>
+    <text x="972" y="124" font-size="12" font-weight="800" letter-spacing="1.6" fill="#476575">03 · CONSUMERS</text>
+
+    <rect x="968" y="140" width="224" height="86" rx="10" fill="#F0FDFA" stroke="#14B8A6"/>
+    <text x="984" y="165" font-size="16" font-weight="700" fill="#0F2937">IDE &amp; Cloud Agents</text>
+    <text x="984" y="186" font-size="13" fill="#334155">VS Code · Claude Code · Desktop</text>
+    <text x="984" y="206" font-size="12" font-family="Consolas, monospace" fill="#0F766E">6 read-only stdio MCP tools</text>
+
+    <rect x="968" y="238" width="224" height="82" rx="10" fill="#F5F3FF" stroke="#8B5CF6"/>
+    <text x="984" y="263" font-size="16" font-weight="700" fill="#1E1B4B">Local Ollama Agent</text>
+    <text x="984" y="284" font-size="13" fill="#4C1D95">gpt-oss:20b zero-cloud answers</text>
+    <text x="984" y="303" font-size="12" font-family="Consolas, monospace" fill="#6D28D9">citation provenance verified</text>
+
+    <rect x="968" y="332" width="224" height="80" rx="10" fill="#F0F9FF" stroke="#0284C7"/>
+    <text x="984" y="357" font-size="16" font-weight="700" fill="#0C4A6E">Engineers &amp; CI Gates</text>
+    <text x="984" y="378" font-size="13" fill="#0369A1">kb search · impact · context-pack</text>
+    <text x="984" y="397" font-size="12" font-family="Consolas, monospace" fill="#0284C7">kb eval &amp; kb eval-compare</text>
+
+    <!-- Bottom Band: 4-Layer Trust Bar + Swappable Providers -->
+    <rect x="32" y="452" width="714" height="102" rx="14" fill="#FFFFFF" stroke="#CBDCE2" stroke-width="1.5"/>
+    <text x="52" y="478" font-size="12" font-weight="800" letter-spacing="1.6" fill="#476575">FOUR-LAYER EPISTEMIC TRUST MODEL (EVERY HIT LABELED)</text>
+
+    <rect x="50" y="492" width="160" height="46" rx="8" fill="#ECFDF5" stroke="#10B981"/>
+    <text x="130" y="512" text-anchor="middle" font-size="13" font-weight="700" fill="#065F46">L1 · Extracted</text>
+    <text x="130" y="529" text-anchor="middle" font-size="11" fill="#047857">Parsed AST &amp; Specs</text>
+
+    <rect x="222" y="492" width="160" height="46" rx="8" fill="#F0F9FF" stroke="#38BDF8"/>
+    <text x="302" y="512" text-anchor="middle" font-size="13" font-weight="700" fill="#075985">L2 · Inferred</text>
+    <text x="302" y="529" text-anchor="middle" font-size="11" fill="#0369A1">LLM Summary (Opt-in)</text>
+
+    <rect x="394" y="492" width="160" height="46" rx="8" fill="#FEF3C7" stroke="#F59E0B"/>
+    <text x="474" y="512" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">L3 · Draft Rules</text>
+    <text x="474" y="529" text-anchor="middle" font-size="11" fill="#B45309">Unmerged Pack Branch</text>
+
+    <rect x="566" y="492" width="162" height="46" rx="8" fill="#EDE9FE" stroke="#8B5CF6"/>
+    <text x="647" y="512" text-anchor="middle" font-size="13" font-weight="700" fill="#5B21B6">L4 · Verified / Stale</text>
+    <text x="647" y="529" text-anchor="middle" font-size="11" fill="#6D28D9">Merged + SHA-256 Cite</text>
+
+    <!-- Swappable Model Providers Card -->
+    <rect x="766" y="452" width="442" height="102" rx="14" fill="#1E1B4B" stroke="#6D28D9" stroke-width="1.5"/>
+    <text x="786" y="478" font-size="12" font-weight="800" letter-spacing="1.6" fill="#C4B5FD">SWAPPABLE AI PROVIDERS (providers.py)</text>
+    <text x="786" y="504" font-size="14" font-weight="700" fill="#F5F3FF">Embedder (1024-dim):</text>
+    <text x="942" y="504" font-size="13" fill="#DDD6FE">Qwen3-Embedding 0.6B  |  Titan V2</text>
+    <text x="786" y="528" font-size="14" font-weight="700" fill="#F5F3FF">Generator &amp; Rerank:</text>
+    <text x="942" y="528" font-size="13" fill="#DDD6FE">Qwen2.5-Coder 14B  |  Bedrock</text>
+
+    <!-- Connecting Arrows -->
+    <g fill="none" stroke="#0D9488" stroke-width="2.5" marker-end="url(#arrTeal)">
+      <path d="M288 198 H340"/>
+      <path d="M608 198 H624"/>
+      <path d="M762 256 V268"/>
+      <path d="M608 342 H624"/>
+      <path d="M894 342 H946"/>
+    </g>
+    <g fill="none" stroke="#0284C7" stroke-width="2.5" marker-end="url(#arrBlue)">
+      <path d="M477 256 V268"/>
+    </g>
+    <g fill="none" stroke="#7C3AED" stroke-width="2.2" stroke-dasharray="5,4" marker-end="url(#arrPurple)">
+      <path d="M830 452 V414"/>
+    </g>
+  </g>
+</svg>

@@ -4,6 +4,7 @@ import json
 import os
 import time
 from pathlib import Path
+from typing import Annotated
 
 import typer
 from pydantic import ValidationError
@@ -80,6 +81,9 @@ def repo_add(
     branch: str = "main",
     groups: str = "public",
     local: bool = typer.Option(False, "--local", help="URL is an absolute local repo path."),
+    pin_sha: str | None = typer.Option(
+        None, "--pin-sha", help="Pin ingestion and sync to a 40-character commit SHA."
+    ),
     config: Path = Path("config/kb.yaml"),
 ):
     """Clone and register a public HTTPS repository, or a local one with --local."""
@@ -87,13 +91,37 @@ def repo_add(
 
     cfg = _settings(config)
     try:
-        register_repo(cfg, url, name, branch, groups.split(","), local=local)
+        register_repo(cfg, url, name, branch, groups.split(","), local=local, pinned_sha=pin_sha)
     except Exception:
         typer.echo(
             "Repository registration failed; check the public URL, branch and database.", err=True
         )
         raise typer.Exit(1) from None
     typer.echo(f"Registered {name} ({branch}).")
+
+
+@repo_app.command("pin")
+def repo_pin(
+    name: str = typer.Option(..., "--name"),
+    sha: str | None = typer.Option(None, "--sha", help="40-character commit SHA to enforce."),
+    clear: bool = typer.Option(False, "--clear", help="Clear an existing commit pin."),
+    config: Path = Path("config/kb.yaml"),
+):
+    """Pin a registered repository to an exact commit SHA, or clear its pin."""
+    from kb.ingest import pin_repo
+
+    if bool(sha) == clear:
+        raise typer.BadParameter("Provide either --sha <40-hex> or --clear")
+    cfg = _settings(config)
+    try:
+        pinned = pin_repo(cfg, name, None if clear else sha)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
+    except Exception:
+        typer.echo("Repository pin update failed; check repository commit and database.", err=True)
+        raise typer.Exit(1) from None
+    typer.echo(f"Pinned {name} to {pinned}." if pinned else f"Cleared commit pin for {name}.")
 
 
 @app.command()
@@ -252,6 +280,12 @@ def search(
     mode: str = "vector",
     repo: str | None = None,
     k: int | None = None,
+    source_type: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--source-type", help="Filter by source_type (repeatable, e.g. --source-type code)."
+        ),
+    ] = None,
     as_group: str | None = typer.Option(None, "--as"),
     json_output: bool = typer.Option(False, "--json"),
     config: Path = Path("config/kb.yaml"),
@@ -268,8 +302,9 @@ def search(
         else os.environ.get("KB_GROUPS", ",".join(cfg.acl.default_groups))
     )
     groups = selected_groups.split(",")
+    extra = {"source_types": source_type} if source_type else {}
     try:
-        hits = search_code(cfg, query, groups=groups, mode=mode, repo=repo, k=k)
+        hits = search_code(cfg, query, groups=groups, mode=mode, repo=repo, k=k, **extra)
     except Exception:
         typer.echo(
             "Search failed; check reader credentials, groups and the active embedding model.",
@@ -384,13 +419,15 @@ def serve_mcp(config: Path = Path("config/kb.yaml")):
     logging.basicConfig(stream=sys.stderr, level=logging.WARNING, format="%(name)s: %(message)s")
     groups = os.environ.get("KB_GROUPS", ",".join(cfg.acl.default_groups)).split(",")
     from kb.mcp_server import build_server
+    from kb.providers import create_embedder
 
-    try:
-        server = build_server(cfg, groups)
-    except ValueError:
-        typer.echo("KB_GROUPS must list nonblank groups separated by commas.", err=True)
-        raise typer.Exit(2) from None
-    server.run("stdio")
+    with create_embedder(cfg) as shared_embedder:
+        try:
+            server = build_server(cfg, groups, embedder=shared_embedder)
+        except ValueError:
+            typer.echo("KB_GROUPS must list nonblank groups separated by commas.", err=True)
+            raise typer.Exit(2) from None
+        server.run("stdio")
 
 
 @app.command("eval")
@@ -448,3 +485,53 @@ def evaluate(
                 "Strict Recall@10 improvement gate not met; inspect the comparison.", err=True
             )
             raise typer.Exit(1)
+
+
+@app.command("eval-compare")
+def evaluate_compare(
+    baseline: Path,
+    candidate: Path,
+    json_output: bool = typer.Option(False, "--json"),
+):
+    """Pair two saved evaluation reports offline. It needs no services and judges no gate."""
+    from kb.evaluation.compare import INCOMPARABLE, MALFORMED, compare_reports
+
+    try:
+        reports = []
+        for file in (baseline, candidate):
+            if file.stat().st_size > 20_000_000:
+                raise ValueError(MALFORMED)
+            reports.append(json.loads(file.read_text(encoding="utf-8")))
+        result = compare_reports(*reports)
+    except OSError:
+        typer.echo("Cannot read an evaluation report; check both paths.", err=True)
+        raise typer.Exit(1) from None
+    except (ValueError, RecursionError) as error:
+        # Only the two fixed reasons are shown; parser detail could echo report content.
+        reason = INCOMPARABLE if str(error) == INCOMPARABLE else MALFORMED
+        typer.echo(reason + ".", err=True)
+        raise typer.Exit(1) from None
+    if json_output:
+        typer.echo(json.dumps(result, indent=2))
+        return
+
+    def line(label, metrics, count=None):
+        size = "" if count is None else f" ({count})"
+        return (
+            f"{label}{size}: Recall@10={metrics['recall_at_10']:.3f}, "
+            f"MRR@10={metrics['mrr']:.3f}, p50={metrics['p50_ms']:.0f}ms"
+        )
+
+    for side in ("baseline", "candidate"):
+        entry = result[side]
+        typer.echo(line(f"{side} run {entry['id']} {entry['variant']}", entry["metrics"]))
+    delta = result["delta"]
+    typer.echo(
+        f"delta over {result['questions']} questions: Recall@10={delta['recall_at_10']:+.3f}, "
+        f"MRR@10={delta['mrr']:+.3f}, p50={delta['p50_ms']:+.0f}ms"
+    )
+    for kind, entry in result["by_type"].items():
+        typer.echo(line(f"  {kind} baseline", entry["baseline"], entry["count"]))
+        typer.echo(line(f"  {kind} candidate", entry["candidate"], entry["count"]))
+    for name in ("gained", "lost", "rank_improved", "rank_regressed", "unchanged_misses"):
+        typer.echo(f"{name.replace('_', ' ')}: {', '.join(result[name]) or '-'}")

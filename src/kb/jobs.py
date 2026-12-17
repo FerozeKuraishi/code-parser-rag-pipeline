@@ -32,9 +32,10 @@ class JobQueue(Protocol):
 
 
 class PostgresJobQueue:
-    def __init__(self, db_url: str, *, max_attempts: int = 3):
+    def __init__(self, db_url: str, *, max_attempts: int = 3, retry_delay_seconds: float = 0.0):
         self.db_url = db_url
         self.max_attempts = max_attempts
+        self.retry_delay_seconds = max(0.0, float(retry_delay_seconds))
 
     def enqueue(self, repo: str, kind: str) -> int:
         if kind not in KINDS and not (
@@ -61,7 +62,8 @@ class PostgresJobQueue:
         try:
             rows = conn.execute(
                 """SELECT id,repo,kind,attempts FROM kb_job
-                WHERE status IN ('queued','running') AND (%s::bigint IS NULL OR id=%s)
+                WHERE (status='running' OR (status='queued' AND next_run_at<=now()))
+                  AND (%s::bigint IS NULL OR id=%s)
                 ORDER BY created_at,id LIMIT 50 FOR UPDATE SKIP LOCKED""",
                 (job_id, job_id),
             ).fetchall()
@@ -100,11 +102,19 @@ class PostgresJobQueue:
             if error is None
             else ("queued" if claim.attempts < self.max_attempts else "failed")
         )
-        claim.connection.execute(
-            """UPDATE kb_job SET status=%s,error=%s,
-            finished_at=CASE WHEN %s='queued' THEN NULL ELSE now() END WHERE id=%s""",
-            (status, error, status, claim.id),
-        )
+        if status == "queued" and self.retry_delay_seconds > 0:
+            delay = self.retry_delay_seconds * (2 ** max(0, claim.attempts - 1))
+            claim.connection.execute(
+                """UPDATE kb_job SET status=%s,error=%s,finished_at=NULL,
+                next_run_at=now()+make_interval(secs => %s) WHERE id=%s""",
+                (status, error, delay, claim.id),
+            )
+        else:
+            claim.connection.execute(
+                """UPDATE kb_job SET status=%s,error=%s,
+                finished_at=CASE WHEN %s='queued' THEN NULL ELSE now() END WHERE id=%s""",
+                (status, error, status, claim.id),
+            )
         claim.connection.commit()
         return status
 

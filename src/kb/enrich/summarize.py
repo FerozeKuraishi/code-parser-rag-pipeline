@@ -5,8 +5,8 @@ from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from kb.generate.ollama import OllamaGenerator
 from kb.parse.java import identifiers
+from kb.providers import create_generator
 from kb.tokens import token_count
 
 PROMPT = """Summarise what this code does in 2-4 plain-English sentences for a product owner.
@@ -62,7 +62,7 @@ def enrich(config, chunks, store, *, generator=None, progress=None):
                 generated_at = datetime.fromisoformat(cached["generated_at"])
             except (OSError, ValueError, KeyError, TypeError):
                 if generator is None:
-                    generator = OllamaGenerator(config)
+                    generator = create_generator(config)
                 summary = Summary.model_validate(
                     generator.generate(PROMPT + "\n" + source.embed_text, Summary)
                 )

@@ -98,3 +98,25 @@ def test_process_interruption_leaves_recoverable_running_state(queue):
         run_one(queue, {"sync": interrupt}, job_id=job_id)
     outcome = run_one(queue, {"sync": lambda repo: "recovered"}, job_id=job_id)
     assert outcome["status"] == "succeeded" and outcome["result"] == "recovered"
+
+
+def test_retry_backoff_defers_immediate_reclaim_until_due(initialized_db):
+    url, _ = initialized_db
+    with psycopg.connect(url) as conn:
+        conn.execute("INSERT INTO kb_repo(repo,url,acl_groups) VALUES ('delayed','f',ARRAY['p'])")
+    delayed_queue = PostgresJobQueue(url, retry_delay_seconds=30.0)
+    job_id = delayed_queue.enqueue("delayed", "sync")
+
+    def fail(_repo):
+        raise RuntimeError("transient")
+
+    first = run_one(delayed_queue, {"sync": fail}, job_id=job_id)
+    assert first["status"] == "queued"
+    # Backoff prevents burning attempt 2 immediately while next_run_at > now().
+    assert delayed_queue.claim(job_id) is None
+    with psycopg.connect(url) as conn:
+        conn.execute(
+            "UPDATE kb_job SET next_run_at=now() - interval '1 second' WHERE id=%s", (job_id,)
+        )
+    second = run_one(delayed_queue, {"sync": lambda _r: "ok"}, job_id=job_id)
+    assert second["status"] == "succeeded"

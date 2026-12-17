@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="title desc">
+  <title id="title">Code Parser and RAG Pipeline — Architecture Wiki</title>
+  <desc id="desc">System architecture blueprint progressing from high-level context and dual local/AWS topologies to deep-dive AST parsing, hybrid RRF retrieval, and PostgreSQL row-level security.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07111D"/>
+      <stop offset="0.55" stop-color="#0C1F2E"/>
+      <stop offset="1" stop-color="#0F2D37"/>
+    </linearGradient>
+    <linearGradient id="tealGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2DD4BF"/>
+      <stop offset="0.5" stop-color="#67E8F9"/>
+      <stop offset="1" stop-color="#A78BFA"/>
+    </linearGradient>
+    <linearGradient id="cardBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#112638"/>
+      <stop offset="1" stop-color="#0A1926"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#7DD3FC" stroke-opacity="0.06"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="400" rx="22" fill="url(#bg)"/>
+  <rect width="1280" height="400" rx="22" fill="url(#grid)"/>
+  <circle cx="1060" cy="70" r="210" fill="#2DD4BF" fill-opacity="0.05"/>
+  <circle cx="920" cy="330" r="180" fill="#A78BFA" fill-opacity="0.05"/>
+
+  <g font-family="Segoe UI, -apple-system, Arial, sans-serif">
+    <rect x="52" y="44" width="10" height="22" rx="5" fill="#2DD4BF"/>
+    <text x="74" y="61" font-size="14" font-weight="700" letter-spacing="2.8" fill="#8FB3C6">ARCHITECTURE WIKI &amp; SYSTEM BLUEPRINT</text>
+
+    <text x="52" y="138" font-size="58" font-weight="800" letter-spacing="-1.8" fill="#F8FAFC">High-level clarity.</text>
+    <text x="52" y="206" font-size="60" font-weight="800" letter-spacing="-1.8" fill="url(#tealGrad)">Deep-dive precision.</text>
+
+    <text x="54" y="254" font-size="20" fill="#B6CCD8">Deterministic AST parsing, cross-language dependency graphs, hybrid RRF search,</text>
+    <text x="54" y="282" font-size="20" fill="#B6CCD8">and zero-trust PostgreSQL Row-Level Security — built locally, ready for AWS Bedrock.</text>
+
+    <g font-size="14" font-weight="700">
+      <rect x="54" y="318" width="152" height="36" rx="18" fill="#12313B" stroke="#2DD4BF" stroke-opacity="0.45"/>
+      <text x="130" y="341" text-anchor="middle" fill="#5EEAD4">15+ AST Chunkers</text>
+
+      <rect x="218" y="318" width="166" height="36" rx="18" fill="#12313B" stroke="#38BDF8" stroke-opacity="0.45"/>
+      <text x="301" y="341" text-anchor="middle" fill="#7DD3FC">halfvec(1024) HNSW</text>
+
+      <rect x="396" y="318" width="156" height="36" rx="18" fill="#2A2317" stroke="#FBBF77" stroke-opacity="0.5"/>
+      <text x="474" y="341" text-anchor="middle" fill="#FCD34D">Reader-Role RLS</text>
+
+      <rect x="564" y="318" width="184" height="36" rx="18" fill="#1F1B38" stroke="#A78BFA" stroke-opacity="0.5"/>
+      <text x="656" y="341" text-anchor="middle" fill="#C4B5FD">Ollama -&gt; Titan V2</text>
+    </g>
+
+    <!-- Right-side 4-Layer Architectural Stack Card -->
+    <rect x="818" y="38" width="414" height="324" rx="18" fill="url(#cardBg)" stroke="#29485B" stroke-width="1.5"/>
+    <text x="844" y="70" font-size="12" font-weight="700" letter-spacing="2" fill="#7FA6B8">LAYERED ARCHITECTURE STACK</text>
+
+    <rect x="842" y="88" width="366" height="52" rx="10" fill="#132F3D" stroke="#2DD4BF" stroke-opacity="0.55"/>
+    <circle cx="866" cy="114" r="6" fill="#2DD4BF"/>
+    <text x="884" y="110" font-size="15" font-weight="700" fill="#F0FDFA">04 · Zero-Trust Agent &amp; CLI Serving</text>
+    <text x="884" y="129" font-size="12" fill="#99C2CE">6 read-only MCP tools · fixed KB_GROUPS · exact citations</text>
+
+    <rect x="842" y="150" width="366" height="52" rx="10" fill="#172A3E" stroke="#38BDF8" stroke-opacity="0.55"/>
+    <circle cx="866" cy="176" r="6" fill="#38BDF8"/>
+    <text x="884" y="172" font-size="15" font-weight="700" fill="#F0F9FF">03 · Hybrid RRF &amp; Directional Graph</text>
+    <text x="884" y="191" font-size="12" fill="#9CC2DC">Pre-RRF part dedup · symbol gate · 6-hop impact BFS</text>
+
+    <rect x="842" y="212" width="366" height="52" rx="10" fill="#262118" stroke="#F59E0B" stroke-opacity="0.55"/>
+    <circle cx="866" cy="238" r="6" fill="#FBBF24"/>
+    <text x="884" y="234" font-size="15" font-weight="700" fill="#FFFBEB">02 · Atomic Evidence Store (PostgreSQL 17)</text>
+    <text x="884" y="253" font-size="12" fill="#D6C49E">pgvector 0.8.2 · GIN tsv + pg_trgm · COPY temp swap</text>
+
+    <rect x="842" y="274" width="366" height="52" rx="10" fill="#1D1A33" stroke="#A78BFA" stroke-opacity="0.55"/>
+    <circle cx="866" cy="300" r="6" fill="#A78BFA"/>
+    <text x="884" y="296" font-size="15" font-weight="700" fill="#F5F3FF">01 · Fail-Closed Scan &amp; cAST Parsers</text>
+    <text x="884" y="315" font-size="12" fill="#BDB4E6">git archive · gitleaks span redaction · lossless AST split</text>
+
+    <text x="844" y="347" font-size="12" font-family="Consolas, monospace" fill="#6D93A6">PART I: CONTEXT &amp; CLOUD   |   PART II: DEEP DIVES</text>
+  </g>
+</svg>

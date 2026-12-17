@@ -14,6 +14,8 @@ from kb.parse.ddl import DDLChunker
 from kb.parse.event import EventChunker
 from kb.parse.markdown import MarkdownChunker
 from kb.parse.pdf import pdf_to_markdown
+from kb.parse.python import PythonChunker
+from kb.parse.tree_languages import JavaScriptChunker, KotlinChunker
 from kb.parse.typescript import TypeScriptChunker
 from kb.parse.vendor import RegistryChunker, VendorChunker
 
@@ -54,7 +56,26 @@ def vendor():
     return [c for chunks, _ in parts for c in chunks], [e for _, edges in parts for e in edges]
 
 
+def python():
+    parser = PythonChunker(documents={"pkg/rules.py": read("python/rules.py")})
+    parts = [
+        parser.parse("demo", "pkg/" + path, read("python/" + path), "sha")
+        for path in ("catalog.py", "database.py")
+    ]
+    return [c for chunks, _ in parts for c in chunks], [e for _, edges in parts for e in edges]
+
+
+def structural():
+    parts = [
+        cls().parse("demo", name, read("structural/" + name), "sha")
+        for cls, name in ((JavaScriptChunker, "catalog.js"), (KotlinChunker, "catalog.kt"))
+    ]
+    return [c for chunks, _ in parts for c in chunks], [e for _, edges in parts for e in edges]
+
+
 CASES = {
+    "python": python,
+    "structural": structural,
     "typescript": typescript,
     "vendor": vendor,
     "sql": lambda: DDLChunker().parse("demo", "db/schema.sql", read("sql/schema.sql"), "sha"),

@@ -24,33 +24,71 @@ from kb.parse.registry import (
     snapshot_documents,
 )
 from kb.policy import publication_key, publication_matches, source_policy
+from kb.providers import create_store
 from kb.scan import ScanError, scan_snapshot, verify_scanned
-from kb.source import GitSourceRepo, validate_local, validate_name, validate_url
-from kb.store.fs import FSObjectStore
+from kb.source import (
+    GitSourceRepo,
+    validate_commit_sha,
+    validate_local,
+    validate_name,
+    validate_url,
+)
 
 
 def register_repo(
-    config: Config, url: str, name: str, branch: str, groups: list[str], *, local=False
+    config: Config,
+    url: str,
+    name: str,
+    branch: str,
+    groups: list[str],
+    *,
+    local=False,
+    pinned_sha: str | None = None,
 ):
     validate_name(name)
     validate_local(url) if local else validate_url(url)
+    pinned = validate_commit_sha(pinned_sha) if pinned_sha is not None else None
     if not groups or any(not group.strip() or "," in group for group in groups):
         raise ValueError("Repository needs nonempty ACL groups")
-    if config.store.kind != "fs":
-        raise ValueError("M1 implements the local filesystem store only")
-    store = FSObjectStore(config.store.root)
-    GitSourceRepo(store.path(f"repos/{name}")).clone_public(url, branch, local=local)
+    store = create_store(config)
+    repo_source = GitSourceRepo(store.path(f"repos/{name}"))
+    repo_source.clone_public(url, branch, local=local)
+    if pinned is not None:
+        repo_source.resolve_commit(branch, pinned)
     with psycopg.connect(config.db_url, connect_timeout=20) as conn:
         existing = conn.execute(
-            "SELECT url, branch, acl_groups FROM kb_repo WHERE repo=%s", (name,)
+            "SELECT url, branch, acl_groups, pinned_sha FROM kb_repo WHERE repo=%s", (name,)
         ).fetchone()
-        if existing and existing != (url, branch, groups):
+        if existing and (
+            existing[:3] != (url, branch, groups)
+            or (pinned is not None and existing[3] not in (None, pinned))
+        ):
             raise ValueError("Repository already registered with different settings")
-        conn.execute(
-            """INSERT INTO kb_repo (repo,url,branch,acl_groups) VALUES (%s,%s,%s,%s)
-                       ON CONFLICT (repo) DO NOTHING""",
-            (name, url, branch, groups),
-        )
+        if existing and pinned is not None and existing[3] is None:
+            conn.execute("UPDATE kb_repo SET pinned_sha=%s WHERE repo=%s", (pinned, name))
+        else:
+            conn.execute(
+                """INSERT INTO kb_repo (repo,url,branch,acl_groups,pinned_sha)
+                           VALUES (%s,%s,%s,%s,%s) ON CONFLICT (repo) DO NOTHING""",
+                (name, url, branch, groups, pinned),
+            )
+
+
+def pin_repo(config: Config, name: str, sha: str | None) -> str | None:
+    validate_name(name)
+    pinned = validate_commit_sha(sha) if sha is not None else None
+    store = create_store(config)
+    lock = store.path(f".locks/{name}.lock")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with FileLock(lock, timeout=30):
+        with psycopg.connect(config.db_url, connect_timeout=20) as conn:
+            row = conn.execute("SELECT branch FROM kb_repo WHERE repo=%s", (name,)).fetchone()
+            if row is None:
+                raise ValueError("Repository is not registered; run kb repo add")
+            if pinned is not None:
+                GitSourceRepo(store.path(f"repos/{name}")).resolve_commit(row[0], pinned)
+            conn.execute("UPDATE kb_repo SET pinned_sha=%s WHERE repo=%s", (pinned, name))
+    return pinned
 
 
 def repo_names(config: Config) -> list[str]:
@@ -95,9 +133,7 @@ def ingest_repo(
     if stage not in {"all", "enrich"}:
         raise ValueError("Unknown ingestion stage")
     validate_name(repo)
-    if config.store.kind != "fs":
-        raise ValueError("M1 implements the local filesystem store only")
-    store = FSObjectStore(config.store.root)
+    store = create_store(config)
     lock = store.path(f".locks/{repo}.lock")
     lock.parent.mkdir(parents=True, exist_ok=True)
     with FileLock(lock, timeout=30):
@@ -134,11 +170,17 @@ def ingest_repo(
             raise ValueError("Source policy changed; run sync or full ingest before enrichment")
         if stage == "enrich" and registered["last_indexed_sha"] is None:
             raise ValueError("Enrichment needs a published source generation")
-        sha = (
-            registered["last_indexed_sha"]
-            if stage == "enrich"
-            else source.head(registered["branch"])
-        )
+        pinned_sha = registered.get("pinned_sha")
+        if stage == "enrich":
+            sha = registered["last_indexed_sha"]
+        elif pinned_sha:
+            sha = (
+                source.resolve_commit(registered["branch"], pinned_sha)
+                if hasattr(source, "resolve_commit")
+                else pinned_sha
+            )
+        else:
+            sha = source.head(registered["branch"])
         if (
             mode == "sync"
             and stage == "all"

@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="620" viewBox="0 0 1240 620" role="img" aria-labelledby="title desc">
+  <title id="title">Part II — cAST Structural Split-Merge Engine and Cross-Language Dependency Graph</title>
+  <desc id="desc">Left panel illustrates the lossless cAST syntax tree split and greedy sibling merge algorithm with line-shift-immune hashing. Right panel shows the 6-hop directional impact traversal across SQL tables, Java/Python services, OpenAPI contracts, and Angular clients.</desc>
+  <defs>
+    <linearGradient id="bg5" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#08131F"/>
+      <stop offset="1" stop-color="#0F2434"/>
+    </linearGradient>
+    <marker id="mTeal5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#2DD4BF"/>
+    </marker>
+    <marker id="mAmber5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#FBBF24"/>
+    </marker>
+    <marker id="mSky5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#38BDF8"/>
+    </marker>
+  </defs>
+
+  <rect width="1240" height="620" rx="20" fill="url(#bg5)" stroke="#264558" stroke-width="1.5"/>
+
+  <g font-family="Segoe UI, -apple-system, Arial, sans-serif">
+    <rect x="36" y="26" width="144" height="24" rx="12" fill="#133844"/>
+    <text x="108" y="43" text-anchor="middle" font-size="12" font-weight="800" letter-spacing="1.2" fill="#5EEAD4">PART II · DEEP DIVE 2</text>
+    <text x="194" y="45" font-size="24" font-weight="800" fill="#F8FAFC">cAST Structural Splitting &amp; Cross-Language Dependency Graph</text>
+    <text x="36" y="73" font-size="15" fill="#9FB8C7">Syntax units never tear mid-statement; typed natural-key edges connect database tables all the way to frontend HTTP callers.</text>
+
+    <!-- LEFT PANEL: cAST ENGINE -->
+    <rect x="32" y="96" width="568" height="492" rx="16" fill="#0D1F2D" stroke="#2DD4BF" stroke-opacity="0.5"/>
+    <text x="54" y="126" font-size="13" font-weight="800" letter-spacing="1.5" fill="#5EEAD4">A · LOSSLESS cAST SPLIT/MERGE ENGINE (structural.py)</text>
+
+    <rect x="54" y="144" width="524" height="62" rx="10" fill="#132C3D" stroke="#35586E"/>
+    <text x="72" y="170" font-size="15" font-weight="700" fill="#F8FAFC">1. Concrete Syntax Tree &amp; Identity Header</text>
+    <text x="72" y="191" font-size="12.5" fill="#94B8C7">tree-sitter / Python ast / sqlglot / ANTLR4 + deterministic header (no SHA or line #)</text>
+
+    <rect x="54" y="224" width="524" height="66" rx="10" fill="#132C3D" stroke="#38BDF8" stroke-opacity="0.6"/>
+    <text x="72" y="250" font-size="15" font-weight="700" fill="#E0F2FE">2. Hard Budget Gate: Header + Signature + Span &lt;= 1,500 Tokens?</text>
+    <text x="72" y="272" font-size="12.5" fill="#BAE6FD">Fits -&gt; Emit whole unit (part=1)   |   Exceeds -&gt; Recurse into AST child byte ranges</text>
+
+    <rect x="54" y="308" width="252" height="106" rx="10" fill="#112E38" stroke="#2DD4BF" stroke-opacity="0.65"/>
+    <text x="70" y="334" font-size="14.5" font-weight="700" fill="#CCFBF1">3a. Lossless Partition &amp; Pack</text>
+    <text x="70" y="356" font-size="12.5" fill="#99F6E4">• Preserves comments &amp; gaps</text>
+    <text x="70" y="376" font-size="12.5" fill="#99F6E4">• Greedy merge &lt;= 800 tokens</text>
+    <text x="70" y="396" font-size="12.5" fill="#99F6E4">• Repeats enclosing signature</text>
+
+    <rect x="326" y="308" width="252" height="106" rx="10" fill="#2B1C19" stroke="#F59E0B" stroke-opacity="0.75"/>
+    <text x="342" y="334" font-size="14.5" font-weight="700" fill="#FEF3C7">3b. Fail-Closed Leaf Guard</text>
+    <text x="342" y="356" font-size="12.5" fill="#FDE68A">• Indivisible leaf &gt; 1,500 tokens</text>
+    <text x="342" y="376" font-size="12.5" fill="#FDE68A">• Raises OversizeUnitError</text>
+    <text x="342" y="396" font-size="12.5" fill="#FCD34D" font-weight="700">• Zero silent truncation!</text>
+
+    <rect x="54" y="432" width="524" height="136" rx="10" fill="#091723" stroke="#476575"/>
+    <text x="72" y="458" font-size="14.5" font-weight="700" fill="#F8FAFC">4. Structure-Aware Hashing &amp; Outline Isolation</text>
+    <text x="72" y="482" font-size="12.5" fill="#CBD5E1">• Class &amp; module outlines replace method bodies with stubs -&gt; 1 method edit = 1 vector</text>
+    <text x="72" y="504" font-size="12.5" fill="#CBD5E1">• Python hashes ast.dump() + comments (indentation-sensitive, formatting-immune)</text>
+    <text x="72" y="526" font-size="12.5" fill="#CBD5E1">• JavaScript hashes concrete syntax tree (preserves Automatic Semicolon Insertion)</text>
+    <text x="72" y="548" font-size="12" font-family="Consolas, monospace" fill="#5EEAD4">HTML templates inject JS/CSS grammars; Python extracts static SQLite DDL</text>
+
+    <!-- RIGHT PANEL: CROSS-LANGUAGE GRAPH & DIRECTIONAL IMPACT -->
+    <rect x="624" y="96" width="584" height="492" rx="16" fill="#0D1F2D" stroke="#38BDF8" stroke-opacity="0.55"/>
+    <text x="646" y="126" font-size="13" font-weight="800" letter-spacing="1.5" fill="#7DD3FC">B · 6-HOP CROSS-REPO GRAPH &amp; DIRECTIONAL IMPACT (graph.py)</text>
+
+    <!-- Hop chain top to bottom -->
+    <rect x="646" y="146" width="250" height="58" rx="10" fill="#172554" stroke="#60A5FA"/>
+    <text x="662" y="170" font-size="13.5" font-weight="700" fill="#EFF6FF">Hop 0 · SQL / SQLite Table</text>
+    <text x="662" y="190" font-size="12" font-family="Consolas, monospace" fill="#93C5FD">table:PUBLIC.OWNERS</text>
+
+    <rect x="936" y="146" width="250" height="58" rx="10" fill="#1E293B" stroke="#64748B"/>
+    <text x="952" y="170" font-size="13.5" font-weight="700" fill="#F1F5F9">Dependent FK Table</text>
+    <text x="952" y="190" font-size="12" font-family="Consolas, monospace" fill="#CBD5E1">table:PUBLIC.PETS (references)</text>
+
+    <rect x="646" y="226" width="250" height="58" rx="10" fill="#132F3E" stroke="#2DD4BF"/>
+    <text x="662" y="250" font-size="13.5" font-weight="700" fill="#F0FDFA">Hop 1–3 · Entity &amp; Repository</text>
+    <text x="662" y="270" font-size="12" font-family="Consolas, monospace" fill="#5EEAD4">Owner &lt;- OwnerRepository</text>
+
+    <rect x="936" y="226" width="250" height="58" rx="10" fill="#271E3A" stroke="#A78BFA"/>
+    <text x="952" y="250" font-size="13.5" font-weight="700" fill="#F5F3FF">Layer 4 Verified Rules</text>
+    <text x="952" y="270" font-size="12" font-family="Consolas, monospace" fill="#C4B5FD">context:owners:BR-001 (cites)</text>
+
+    <rect x="646" y="306" width="540" height="58" rx="10" fill="#132F3E" stroke="#38BDF8"/>
+    <text x="662" y="330" font-size="13.5" font-weight="700" fill="#F0F9FF">Hop 3 · REST Controller / Flask Route</text>
+    <text x="662" y="350" font-size="12" font-family="Consolas, monospace" fill="#7DD3FC">java:...OwnerRestControllerV1#getOwner(Integer)  |  @app.get('/owners')</text>
+
+    <rect x="646" y="386" width="540" height="62" rx="10" fill="#1E293B" stroke="#FBBF24"/>
+    <text x="662" y="410" font-size="13.5" font-weight="700" fill="#FEF3C7">Hop 4–5 · OpenAPI Operation &amp; Indexed Route-Shape Equivalence</text>
+    <text x="662" y="432" font-size="12" font-family="Consolas, monospace" fill="#FDE68A">api:GET /owners/{ownerId} &lt;== route_alias / {} ==&gt; /petclinic/api/owners/{id}</text>
+
+    <rect x="646" y="470" width="540" height="58" rx="10" fill="#0F3A3D" stroke="#2DD4BF" stroke-width="1.6"/>
+    <text x="662" y="494" font-size="13.5" font-weight="700" fill="#CCFBF1">Hop 6 · Cross-Repo Frontend Caller (petclinic-angular)</text>
+    <text x="662" y="514" font-size="12" font-family="Consolas, monospace" fill="#5EEAD4">ts:src/app/owners/owner.service.ts#OwnerService.getOwnerById</text>
+
+    <!-- Impact Direction Note -->
+    <rect x="646" y="540" width="540" height="34" rx="8" fill="#091723" stroke="#315468"/>
+    <text x="916" y="562" text-anchor="middle" font-size="12.5" font-weight="600" fill="#BAE6FD">Directional BFS walks AGAINST dependency arrows; omits shadowed or mutated bindings.</text>
+
+    <!-- Arrows on Right Panel -->
+    <g fill="none" stroke="#FBBF24" stroke-width="2.2" marker-end="url(#mAmber5)">
+      <path d="M896 175 H930"/>
+      <path d="M771 204 V220"/>
+      <path d="M896 255 H930"/>
+      <path d="M771 284 V300"/>
+      <path d="M916 364 V380"/>
+      <path d="M916 448 V464"/>
+    </g>
+    <g fill="none" stroke="#2DD4BF" stroke-width="2" marker-end="url(#mTeal5)">
+      <path d="M316 206 V218"/>
+      <path d="M180 290 V302"/>
+    </g>
+    <g fill="none" stroke="#FBBF24" stroke-width="2" marker-end="url(#mAmber5)">
+      <path d="M452 290 V302"/>
+    </g>
+  </g>
+</svg>

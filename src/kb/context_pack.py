@@ -27,6 +27,8 @@ import yaml
 from pydantic import BaseModel, Field
 
 from kb.citations import nkey_hash
+from kb.providers import create_generator
+from kb.scope_match import glossary_terms, key_in_scope
 from kb.tokens import token_count
 
 PROMPT_VERSION = "rules-v1"
@@ -117,11 +119,7 @@ def _reader(config, groups):
 
 
 def _in_scope(key, scope):
-    if key.startswith("java:") and scope["packages"]:
-        return any(key[5:].startswith(package + ".") for package in scope["packages"])
-    if key.startswith("table:") and scope["schemas"]:
-        return any(key.upper().startswith(f"TABLE:{s.upper()}.") for s in scope["schemas"])
-    return True
+    return key_in_scope(key, scope)
 
 
 def inventory(conn, scope):
@@ -275,12 +273,7 @@ def _item(identifier, domain, capability, rule, commits, model):
 
 
 def _glossary(conn, keys):
-    terms = {}
-    for key in sorted(keys):
-        if key.startswith("table:") or (key.startswith("java:") and "#" not in key):
-            name = key.split(":", 1)[1].rsplit(".", 1)[-1]
-            words = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", name).replace("_", " ").lower()
-            terms.setdefault(words, key)
+    terms = glossary_terms(keys)
     lines = ["# Glossary", "", "Generated from table and entity names; edit before merging.", ""]
     return "\n".join(lines + [f"- **{t}**: `{k}`" for t, k in sorted(terms.items())]) + "\n"
 
@@ -294,9 +287,7 @@ def context_pack(config, domain, *, generator=None, context_repo="kb-context", t
     scope = _scope(path, branch, domain)
     owned = generator is None
     if owned:
-        from kb.generate.ollama import OllamaGenerator
-
-        generator = OllamaGenerator(config)
+        generator = create_generator(config)
     rules, questions, cited_keys, all_evidence = [], [], {}, set()
     try:
         with _reader(config, groups) as conn:

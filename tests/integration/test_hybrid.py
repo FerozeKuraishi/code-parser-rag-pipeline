@@ -195,3 +195,40 @@ def test_source_type_filter_applies_in_every_mode(search_db, mode):
         kinds(["secrets"])
     with pytest.raises(ValueError):
         kinds([])
+
+
+def test_hybrid_collapses_split_parts_before_rrf_candidate_cutoff(search_db):
+    search_db.search.keyword_gate = "always"
+    search_db.search.k_vector = 2
+    search_db.search.k_keyword = 2
+    operation = "api:GET /many-parts"
+    with psycopg.connect(search_db.db_url) as conn:
+        for part in range(1, 6):
+            text = "calculate settlement payment detail " * (6 - part)
+            conn.execute(
+                """INSERT INTO kb_chunk
+                (chunk_id,nkey,source_type,artifact_kind,layer,repo,path,commit_sha,symbol,part,
+                 start_line,end_line,acl_groups,content,embed_text,lexical_text,content_hash,
+                 chunker_version)
+                VALUES (%s,%s,'api','operation',1,'fixture','api.yaml','abc','GET /many-parts',
+                        %s,1,10,ARRAY['public'],%s,%s,%s,decode('09','hex'),1)""",
+                (f"mp{part}", operation, part, text, text, text),
+            )
+            conn.execute(
+                """INSERT INTO kb_embedding
+                (chunk_id,embed_model,content_hash,acl_groups,embedding)
+                VALUES (%s,%s,decode('09','hex'),ARRAY['public'],%s::halfvec(1024))""",
+                (f"mp{part}", search_db.embed.active, str([1.0, 0.0] + [0.0] * 1022)),
+            )
+    hits = search_code(
+        search_db,
+        "calculate settlement",
+        groups=["public"],
+        mode="hybrid",
+        embedder=QueryVector(),
+        k=2,
+    )
+    # Without pre-RRF part collapsing, mp1..mp5 would fill all k_vector=2 and k_keyword=2 slots,
+    # starving java:p.Other#explain() and returning only 1 distinct artifact instead of 2.
+    assert len(hits) == 2
+    assert len({h.nkey for h in hits}) == 2

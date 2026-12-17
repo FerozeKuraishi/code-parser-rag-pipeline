@@ -11,8 +11,8 @@ from kb.embed.cache import prepare_vectors
 from kb.load import CHUNK_COLUMNS, EMBED_COLUMNS
 from kb.models import Chunk
 from kb.policy import publication_matches, source_policy
+from kb.providers import create_store
 from kb.source import validate_name
-from kb.store.fs import FSObjectStore
 
 
 @dataclass(frozen=True)
@@ -30,7 +30,7 @@ def reembed_repo(config, repo, model, *, embedder=None):
         raise ValueError("Embedding model must be configured and enabled")
     selected = config.model_copy(deep=True)
     selected.embed.active = model
-    store = FSObjectStore(config.store.root)
+    store = create_store(config)
     lock = store.path(f".locks/{repo}.lock")
     lock.parent.mkdir(parents=True, exist_ok=True)
     columns = sql.SQL(",").join(map(sql.Identifier, CHUNK_COLUMNS))

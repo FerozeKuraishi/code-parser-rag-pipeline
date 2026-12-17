@@ -83,11 +83,14 @@ Ingest, sync and reconcile enqueue jobs and normally execute their job immediate
 
 ```bash
 bash scripts/kb-wsl.sh kb search 'OwnerMapper.toOwner' --mode hybrid --repo petclinic-rest
-bash scripts/kb-wsl.sh kb search 'telephone validation' --mode keyword --repo petclinic-rest
+bash scripts/kb-wsl.sh kb search 'telephone validation' --mode keyword --repo petclinic-rest --source-type code
+bash scripts/kb-wsl.sh kb repo pin --name petclinic-rest --sha a4cb2c86272265c2916023074a771463f7114104
 bash scripts/kb-wsl.sh kb eval --json
 bash scripts/kb-wsl.sh kb eval --variant ast-hybrid-symbols --json
 bash scripts/kb-wsl.sh kb eval --check
 ```
+
+`kb repo add --pin-sha <40-hex>` and `kb repo pin --name <repo> --sha <40-hex>` (or `--clear`) lock a repository to an exact commit so `kb sync`, `kb reconcile` and `kb watch` never advance evaluation corpora past `eval/corpus-lock.yaml`. `--source-type` filters CLI searches to specific artifact types (for example `--source-type code`).
 
 Keyword queries split identifiers, drop stop words and join safe terms with OR. Exact symbols rank before general text matches; trigrams provide approximate symbol matches. Hybrid uses vector and keyword candidate lists with reciprocal rank fusion in one reader-role SQL statement. `search.keyword_gate: exact_symbol` activates lexical fusion only when an extracted identifier exactly matches a visible symbol. `always` enables unconditional fusion. Keyword-only search always searches text and requires no model call.
 
@@ -107,6 +110,15 @@ Earlier recorded measurements on the frozen development set (the newer November 
 The gated variant improves rank quality while retaining perfect recall on this set. It has been tuned on development questions, not validated on a held-out set. Unconditional RRF does not meet the spec's strict recall-improvement criterion. `kb eval --check` therefore exits **1** on this corpus, after printing the results. The gate requires unconditional `ast-hybrid` to beat both baselines on Recall@10; a tie does not pass. No default was changed to hide that result.
 
 Recall@10 here is the fraction of questions with any expected key/path in the first ten results; MRR@10 uses that first relevant rank. Query embedding latency is included, document-index preparation is excluded, and all variants warm the model first. Baseline ranking runs in memory while AST variants query Postgres through the bridge, so latency numbers should not be treated as a fair database-speed comparison. Detailed reports live under the configured data root at `eval/<run-id>/` and summaries in `kb_eval_run`.
+
+To inspect per-question gains, losses and rank shifts between two saved runs offline:
+
+```bash
+E=~/.local/share/kb-local/data/eval
+bash scripts/kb-wsl.sh kb eval-compare $E/66/ast-vector.json $E/68/ast-hybrid-symbols.json
+```
+
+`kb eval-compare` recomputes metrics from question rows, refuses incompatible corpora/indexes/models, and never prints source bodies or credentials.
 
 `kb init` checks migration hashes and serializes concurrent initializations. `kb doctor` probes the actual configured embedding and generation models; missing services cause a nonzero exit code. It does not pull models automatically. Logs and errors must not disclose database passwords or model inputs.
 
@@ -147,6 +159,12 @@ bash scripts/kb-wsl.sh kb impact 'table:PUBLIC.OWNERS' --direction both --hops 2
 By default, `kb impact` returns dependents: what a change to the starting key affects. It follows each relationship against its dependency arrow. For example, `Owner reads table` leads from the table to the entity, while `controller exposes api` leads from the controller to the operation. `--direction both` ignores direction, matching the spec's undirected walk. API keys that differ only in path-template names, such as `/pettypes/{typeId}` and `/pettypes/{petTypeId}`, are treated as one node, because OpenAPI defines such paths as identical. Results are sorted by depth, deduplicated by citation and capped by `--limit` (default and maximum 500). When the cap is reached, a warning appears on stderr. The walk can pass through edges whose endpoints the caller cannot see, but it returns only authorized chunks.
 
 Angular `HttpClient` calls resolve imported `environment` constants, class fields and local `const` URLs. Mutated or computed URLs are never guessed. Controllers that implement generated `*Api` interfaces bind to operations by `operationId`. The contract's literal server URL adds a `route_alias` from the client-visible path (`/petclinic/api/owners/{ownerId}`) to the contract path (`/owners/{ownerId}`).
+
+## Python, Kotlin, JavaScript and large templates
+
+The parser registry also dispatches Python (`.py`), Kotlin and Gradle Kotlin (`.kt`, `.kts`), and JavaScript (`.js`, `.jsx`, `.mjs`, `.cjs`) over a shared recursive concrete-syntax split/merge engine (`structural.py`). Chunks preserve source citations and ACLs; headers count toward the 1,500-token hard limit, and indivisible oversized leaves fail closed rather than truncating.
+
+Python emits module/class outlines, functions, constants, conservative lexical imports/calls and literal Flask routes, plus static `sqlite3` `CREATE TABLE` declarations (`embedded_table`) citing their Python source lines. Kotlin and JavaScript expose declaration/source units and containment while preserving JS automatic semicolon insertion in AST hashes. Large HTML templates use the same splitter with clean JS/CSS grammar injections. Domain scoping (`domain.yaml` `packages`) and glossary generation in `kb context-pack` cover `java:`, `py:`, `kt:`, `ts:`, `js:` and `table:` keys.
 
 ## Docker Desktop deployment
 
@@ -249,4 +267,4 @@ Local worker transcripts are kept under ignored `.build/agents/`. See `docs/buil
 
 `scripts/local-worker.ps1` sends a bounded task file to Windows Ollama and stages a JSON proposal. It executes no model-generated commands and applies no proposed files. The orchestrator must inspect every proposal and validate allowed paths before applying changes, then run independent tests. Broad drafts from the installed general-purpose models needed substantial corrections during M0; model self-reports are not acceptance evidence.
 
-The current worker uses CPU inference to avoid GPU contention. Select its model explicitly with `-Model`; there is no implicit model choice. A coding model must pass a small implementation benchmark before it is trusted with larger modules. Shell execution by nested local Codex workers was blocked by the environment policy, so M0 used the staged-proposal workflow.
+The worker defaults to Ollama automatic GPU offload (`-GpuLayers -1`); pass `-GpuLayers 0` to force CPU or `-GpuLayers 99` when pinning all layers onto VRAM. Select its model explicitly with `-Model`; there is no implicit model choice. Small pure-function tasks with executable examples, followed by orchestrator review and independent tests, gave reliable results. Shell execution by nested local Codex workers was blocked by the environment policy, so M0 used the staged-proposal workflow.

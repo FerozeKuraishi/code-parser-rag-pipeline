@@ -2,7 +2,7 @@
 
 This runbook is for whoever resumes this build, person or agent, on the original Windows 11 workstation with WSL Ubuntu and Docker Desktop.
 
-To recreate the system at work without importing this repository, use `docs/workplace-rebuild-guide.md` or the generated `docs/Workplace Code Knowledge Base Rebuild Guide.docx`. That guide covers independent implementation contracts, the complete milestone sequence, tests, operating steps, and measured limitations. This runbook assumes the existing implementation and helper scripts are already present.
+To recreate the system at work, use `docs/workplace-rebuild-guide.md` and its current shareable PDF at `output/pdf/Workplace Code Knowledge Base Rebuild Guide.pdf`. That guide covers independent implementation contracts, the complete milestone sequence, tests, operating steps, and measured limitations. Older Word exports are not the current handoff. This runbook assumes the existing implementation and helper scripts are already present.
 
 Milestones M0–M7 are built; the strict M2 recall-improvement gate remains open. Read `docs/learnings.md` first, then the latest continuation section of `docs/build-status.md` for test counts and limitations. The private GitHub repo is `FerozeKuraishi/code-parser-rag-pipeline`; local continuation changes may be uncommitted.
 

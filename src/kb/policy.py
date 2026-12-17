@@ -4,7 +4,7 @@ import hashlib
 import shutil
 from pathlib import Path
 
-from kb import scan
+from kb import scan, span_redact
 
 
 def source_policy(config):
@@ -16,9 +16,12 @@ def source_policy(config):
     digest = hashlib.sha256()
     for file in sorted(directory.glob("*.py")) + [directory / "_plsql/manifest.json"]:
         digest.update(file.name.encode() + b"\0" + file.read_bytes())
+    scan_digest = hashlib.sha256()
+    for mod in (scan, span_redact):
+        scan_digest.update(Path(mod.__file__).read_bytes() + b"\0")
     return {
         "scanner_sha256": hashlib.sha256(scanner.read_bytes()).hexdigest(),
-        "scan_code_sha256": hashlib.sha256(Path(scan.__file__).read_bytes()).hexdigest(),
+        "scan_code_sha256": scan_digest.hexdigest(),
         "scan_config_sha256": hashlib.sha256(
             (config.project_root / "config/gitleaks.toml").read_bytes()
         ).hexdigest(),

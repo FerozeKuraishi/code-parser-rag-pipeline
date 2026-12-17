@@ -4,8 +4,8 @@ import psycopg
 from psycopg import sql
 
 from kb.config import Config
-from kb.embed.ollama import OllamaEmbedder
 from kb.models import SearchHit
+from kb.providers import create_embedder
 from kb.retrieve.results import render_hits
 
 # Spec kb_chunk.source_type values.
@@ -55,7 +55,7 @@ def search_vector(
     if not groups or any(not group.strip() or "," in group for group in groups):
         raise ValueError("Search needs explicit valid ACL groups")
     owned = embedder is None
-    embedder = embedder or OllamaEmbedder(config)
+    embedder = embedder or create_embedder(config)
     try:
         vector = embedder.embed_query(query)
     finally:

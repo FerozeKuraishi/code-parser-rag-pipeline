@@ -16,8 +16,8 @@ from kb.embed.ollama import OllamaEmbedder
 from kb.evaluation.baseline import FixedBaseline
 from kb.evaluation.metrics import score_question, summarize
 from kb.policy import publication_matches, source_policy
+from kb.providers import create_embedder, create_reranker, create_store
 from kb.retrieve.hybrid import search_code
-from kb.store.fs import FSObjectStore
 
 BASE_VARIANTS = ("baseline-fixed", "ast-vector", "ast-hybrid", "ast-hybrid-symbols")
 VARIANTS = BASE_VARIANTS + ("ast-hybrid-summary", "ast-hybrid-rerank")
@@ -79,7 +79,7 @@ def load_questions(config, golden: Path, groups: list[str]):
 def pinned_corpus(config, corpus):
     # Session locks block publication, while model calls run without a write transaction.
     with ExitStack() as stack:
-        store = FSObjectStore(config.store.root)
+        store = create_store(config)
         for repo in sorted(corpus):
             path = store.path(f".locks/{repo}.lock")
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -147,27 +147,19 @@ def run_evaluation(
     golden = golden or config.project_root / "eval/golden.yaml"
     questions, corpus, digest = load_questions(config, golden, groups)
     implementation = hashlib.sha256()
-    for file in (
-        Path(__file__),
-        Path(__file__).with_name("baseline.py"),
-        Path(__file__).with_name("metrics.py"),
-        Path(__file__).parents[1] / "retrieve/hybrid.py",
-        Path(__file__).parents[1] / "retrieve/keywords.py",
-        Path(__file__).parents[1] / "retrieve/vector.py",
-        Path(__file__).parents[1] / "retrieve/results.py",
-        Path(__file__).parents[1] / "retrieve/rerank.py",
-        Path(__file__).parents[1] / "enrich/summarize.py",
-        Path(__file__).parents[1] / "embed/ollama.py",
-        Path(__file__).parents[1] / "embed/vectors.py",
-        Path(__file__).parents[1] / "policy.py",
-        Path(__file__).parents[1] / "parse/java.py",
-        Path(__file__).parents[1] / "models.py",
-    ):
+    kb_root = Path(__file__).parents[1]
+    for file in sorted(kb_root.rglob("*.py")):
+        implementation.update(file.relative_to(kb_root).as_posix().encode() + b"\0")
         implementation.update(file.read_bytes())
         implementation.update(b"\0")
     reports = []
-    store = FSObjectStore(config.store.root)
-    with pinned_corpus(config, corpus), OllamaEmbedder(config) as embedder:
+    store = create_store(config)
+    embed_ctx = (
+        OllamaEmbedder(config)
+        if config.embed.models[config.embed.active].provider == "ollama"
+        else create_embedder(config)
+    )
+    with pinned_corpus(config, corpus), embed_ctx as embedder:
         locked_questions, locked_corpus, locked_digest = load_questions(config, golden, groups)
         if locked_corpus != corpus or locked_digest != digest:
             raise ValueError("Golden inputs changed while acquiring corpus locks; retry")
@@ -198,9 +190,7 @@ def run_evaluation(
                     ):
                         raise ValueError("Summary evaluation requires enriched source chunks")
             if variant_config.rerank.enabled:
-                from kb.retrieve.rerank import CrossEncoderReranker
-
-                reranker = CrossEncoderReranker(variant_config)
+                reranker = create_reranker(variant_config)
             if name == "ast-hybrid":
                 variant_config.search.keyword_gate = "always"
             elif name == "ast-hybrid-symbols":
