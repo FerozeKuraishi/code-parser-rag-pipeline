@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" role="img" aria-label="Six stored links lead from the OWNERS table to the Angular service that calls it: reads, uses_type, calls, exposes, route_alias, calls_api. The last hop crosses from petclinic-rest into petclinic-angular." font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#656d76"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="879" height="559" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+
+  <!-- hop numbers -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#8c959f" text-anchor="middle">
+    <text x="44" y="56">0</text>
+    <text x="44" y="132">1</text>
+    <text x="44" y="208">2</text>
+    <text x="44" y="284">3</text>
+    <text x="44" y="360">4</text>
+    <text x="44" y="436">5</text>
+    <text x="44" y="512">6</text>
+  </g>
+
+  <!-- nodes -->
+  <g fill="#f6f8fa" stroke="#d0d7de">
+    <rect x="72" y="28" width="780" height="46" rx="6"/>
+    <rect x="72" y="104" width="780" height="46" rx="6"/>
+    <rect x="72" y="180" width="780" height="46" rx="6"/>
+    <rect x="72" y="256" width="780" height="46" rx="6"/>
+    <rect x="72" y="332" width="780" height="46" rx="6"/>
+    <rect x="72" y="408" width="780" height="46" rx="6"/>
+  </g>
+  <rect x="72" y="484" width="780" height="46" rx="6" fill="#fff4ec" stroke="#c4501a" stroke-width="1.5"/>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" fill="#1f2328">
+    <text x="88" y="48">table:PUBLIC.OWNERS</text>
+    <text x="88" y="124">java:…petclinic.model.Owner</text>
+    <text x="88" y="200">java:…mapper.OwnerMapper#toOwnerDto(Owner)</text>
+    <text x="88" y="276">java:…controller.v1.OwnerRestControllerV1#getOwner(Integer)</text>
+    <text x="88" y="352">api:GET /owners/{ownerId}</text>
+    <text x="88" y="428">api:GET /petclinic/api/owners/{ownerId}</text>
+    <text x="88" y="504">ts:src/app/owners/owner.service.ts#OwnerService.getOwnerById</text>
+  </g>
+  <g font-size="12" fill="#656d76">
+    <text x="88" y="65">table defined in the schema DDL</text>
+    <text x="88" y="141">JPA entity mapped to the table</text>
+    <text x="88" y="217">mapper method that takes an Owner</text>
+    <text x="88" y="293">controller method that calls the mapper</text>
+    <text x="88" y="369">OpenAPI operation the controller serves</text>
+    <text x="88" y="445">the same route under the server's base path</text>
+    <text x="88" y="521">Angular service that requests that URL</text>
+  </g>
+
+  <!-- links -->
+  <g stroke="#656d76" stroke-width="1.25" marker-end="url(#arrow)">
+    <line x1="100" y1="77" x2="100" y2="101"/>
+    <line x1="100" y1="153" x2="100" y2="177"/>
+    <line x1="100" y1="229" x2="100" y2="253"/>
+    <line x1="100" y1="305" x2="100" y2="329"/>
+    <line x1="100" y1="381" x2="100" y2="405"/>
+    <line x1="100" y1="457" x2="100" y2="481"/>
+  </g>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#656d76">
+    <text x="114" y="93">reads</text>
+    <text x="114" y="169">uses_type</text>
+    <text x="114" y="245">calls</text>
+    <text x="114" y="321">exposes</text>
+    <text x="114" y="397">route_alias</text>
+    <text x="114" y="473">calls_api</text>
+  </g>
+
+  <!-- repository boundary -->
+  <line x1="300" y1="469" x2="620" y2="469" stroke="#8c959f" stroke-dasharray="4 4"/>
+  <text x="852" y="473" font-size="11.5" fill="#8c959f" text-anchor="end">↑ petclinic-rest   ↓ petclinic-angular</text>
+</svg>
