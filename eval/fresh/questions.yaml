@@ -1,0 +1,152 @@
+# Fresh sample for parser plan milestone 5, authored from the pinned source and key lists only.
+# Not for tuning: score it once. Development set is eval/golden.yaml; held-out is eval/heldout.yaml.
+- id: f001
+  type: find_code
+  repo: petclinic-rest
+  question: In the JDBC user store, where are all role rows for a username deleted and then re-inserted one per named role?
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcUserRepositoryImpl#updateUserRoles(User)"]
+- id: f002
+  type: find_code
+  repo: petclinic-rest
+  question: Which JDBC method updates a user's password and enabled flag when the username already exists, and otherwise inserts a new user row?
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcUserRepositoryImpl#save(User)"]
+- id: f003
+  type: find_code
+  repo: petclinic-rest
+  question: Where does the JDBC layer wipe a vet's specialty link rows and insert a fresh link for every specialty that has an id?
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcVetRepositoryImpl#updateVetSpecialties(Vet)"]
+- id: f004
+  type: find_code
+  repo: petclinic-rest
+  question: Which JDBC delete queries every pet of a given animal type, removes each pet's visits and the pet by SQL, and then deletes the type row?
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcPetTypeRepositoryImpl#delete(PetType)"]
+- id: f005
+  type: find_code
+  repo: petclinic-rest
+  question: Where is an owner's debug text built, listing id, new flag, names, address, city and telephone?
+  expect_any: ["java:org.springframework.samples.petclinic.model.Owner#toString()"]
+- id: f006
+  type: find_code
+  repo: petclinic-rest
+  question: Which private helper assembles an error problem response using the request URL as its type, the exception's simple class name as title, a timestamp and an empty schema validation error list?
+  expect_any: ["java:org.springframework.samples.petclinic.rest.advice.ExceptionControllerAdvice#detailBuild(Exception,HttpStatus,StringBuffer,String)"]
+- id: f007
+  type: find_code
+  repo: petclinic-rest
+  question: Which REST handler records a visit for an owner's pet by attaching a placeholder pet carrying only the path pet id, without loading the owner?
+  expect_any: ["java:org.springframework.samples.petclinic.rest.controller.v1.OwnerRestControllerV1#addVisitToOwner(Integer,Integer,VisitFieldsDto)"]
+- id: f008
+  type: find_code
+  repo: petclinic-rest
+  question: Which table stores each pet appointment's date and description and references its pet through a required foreign key?
+  expect_any: ["table:PUBLIC.VISITS"]
+- id: f009
+  type: find_code
+  repo: petclinic-rest
+  question: Which property group sets the HTTP port and servlet context path the REST service listens on?
+  expect_any: ["config:petclinic-rest:default:server"]
+- id: f010
+  type: find_code
+  repo: petclinic-rest
+  question: Where does the documentation tabulate the active profile value to use for each supported database?
+  expect_any: ["doc:petclinic-rest:readme.md#REST version of Spring PetClinic Sample Application (spring-framework-petclinic extension)/Database configuration/**Switching Databases**"]
+- id: f011
+  type: exact_name
+  repo: petclinic-rest
+  question: Find JdbcPetRepositoryImpl.findById.
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcPetRepositoryImpl#findById(int)"]
+- id: f012
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate OwnerMapper.toOwnerPageDto.
+  expect_any: ["java:org.springframework.samples.petclinic.mapper.OwnerMapper#toOwnerPageDto(Page<Owner>)"]
+- id: f013
+  type: exact_name
+  repo: petclinic-rest
+  question: Where is VetMapper.toVet(VetFieldsDto) declared?
+  expect_any: ["java:org.springframework.samples.petclinic.mapper.VetMapper#toVet(VetFieldsDto)"]
+- id: f014
+  type: exact_name
+  repo: petclinic-rest
+  question: Find ClinicServiceImpl.saveVisit.
+  expect_any: ["java:org.springframework.samples.petclinic.service.ClinicServiceImpl#saveVisit(Visit)"]
+- id: f015
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate Person.getFirstName.
+  expect_any: ["java:org.springframework.samples.petclinic.model.Person#getFirstName()"]
+- id: f016
+  type: exact_name
+  repo: petclinic-rest
+  question: Find JpaVisitRepositoryImpl.findByPetId.
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jpa.JpaVisitRepositoryImpl#findByPetId(Integer)"]
+- id: f017
+  type: exact_name
+  repo: petclinic-rest
+  question: Where is PetTypeRestControllerV1.deletePetType?
+  expect_any: ["java:org.springframework.samples.petclinic.rest.controller.v1.PetTypeRestControllerV1#deletePetType(Integer)"]
+- id: f018
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate JdbcSpecialtyRepositoryImpl.findSpecialtiesByNameIn.
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcSpecialtyRepositoryImpl#findSpecialtiesByNameIn(Set<String>)"]
+- id: f019
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate the DELETE /owners/{ownerId} operation.
+  expect_any: ["api:DELETE /owners/{ownerId}", "java:org.springframework.samples.petclinic.rest.controller.v1.OwnerRestControllerV1#deleteOwner(Integer)"]
+- id: f020
+  type: exact_name
+  repo: petclinic-rest
+  question: Find the PetAgeValidation annotation.
+  expect_any: ["java:org.springframework.samples.petclinic.rest.validation.PetAgeValidation"]
+- id: f021
+  type: find_code
+  repo: petclinic-angular
+  question: In the Angular client, which function prefers the first field error message from an errors response header and logs the failing service and operation before rethrowing?
+  expect_any: ["ts:src/app/error.service.ts#HttpErrorHandler.handleError"]
+- id: f022
+  type: find_code
+  repo: petclinic-angular
+  question: In the Angular client, where is a new visit posted to a nested URL built from the pet's owner id and pet id?
+  expect_any: ["ts:src/app/visits/visit.service.ts#VisitService.addVisit"]
+- id: f023
+  type: find_code
+  repo: petclinic-angular
+  question: In the Angular client, which owner request appends a lastName query parameter only when the last-name argument is defined?
+  expect_any: ["ts:src/app/owners/owner.service.ts#OwnerService.searchOwners"]
+- id: f024
+  type: exact_name
+  repo: petclinic-angular
+  question: Locate PetService.addPet.
+  expect_any: ["ts:src/app/pets/pet.service.ts#PetService.addPet"]
+- id: f025
+  type: exact_name
+  repo: petclinic-angular
+  question: Find HttpErrorHandler.createHandleError.
+  expect_any: ["ts:src/app/error.service.ts#HttpErrorHandler.createHandleError"]
+- id: f026
+  type: find_code
+  repo: terraform-aws-vpc
+  question: Which resource registers on-premises IPsec VPN devices from a map, using each entry's BGP ASN and public IP, and is created before the old one is destroyed?
+  expect_any: ["tf:.:aws_customer_gateway.this"]
+- id: f027
+  type: find_code
+  repo: terraform-aws-vpc
+  question: Which resource allocates Elastic IP addresses for the gateways that give private subnets outbound internet access, skipped when externally supplied IP ids are reused?
+  expect_any: ["tf:.:aws_eip.nat"]
+- id: f028
+  type: exact_name
+  repo: terraform-aws-vpc
+  question: Where is aws_vpc_ipv4_cidr_block_association.this defined?
+  expect_any: ["tf:.:aws_vpc_ipv4_cidr_block_association.this"]
+- id: f029
+  type: exact_name
+  repo: terraform-aws-vpc
+  question: Locate aws_vpn_gateway_route_propagation.intra.
+  expect_any: ["tf:.:aws_vpn_gateway_route_propagation.intra"]
+- id: f030
+  type: exact_name
+  repo: terraform-aws-vpc
+  question: Find data.aws_iam_policy_document.flow_log_cloudwatch_assume_role.
+  expect_any: ["tf:.:data.aws_iam_policy_document.flow_log_cloudwatch_assume_role"]
