@@ -200,3 +200,10 @@ Final review caught a cross-file exclusion bug after the first 450-test pass: ge
 - **Review labels without search results.** A read-only reviewer with only the source and the index key list found five real problems: two questions that a class outline answers equally well, one question that collided with another question's target, and inconsistent API-versus-controller targets. None of these needed a ranking to find.
 - **YAML errors quote the file.** A sanitized CLI must not print `yaml.YAMLError` text, because it includes the offending line.
 - **Hash the bytes Git will store.** The held-out file was first written with CRLF on Windows; `.gitattributes` stores LF, so the first recorded hash would not have matched any checkout. Normalize, rerun the checks, then hash the staged blob (`git show :eval/heldout.yaml | sha256sum`).
+
+## Parser plan milestone 4: fusing parts of one artifact (December 17)
+
+- **Deduplicating per channel is not enough.** Each list already kept one part per artifact, but RRF still grouped by chunk ID, so two different winning parts competed as two results. Grouping on the same key the lists deduplicate on makes each channel count once per artifact.
+- **The defect was real but rare in this benchmark.** It changed nothing on the development set and one question in each direction on the held-out set. The default symbol-gated mode was unaffected, because its keyword channel rarely fires on plain-language questions.
+- **Save the original next to the candidate and swap one file between runs.** Copies of `hybrid.py` with their hashes logged before each `kb eval` made the original-versus-candidate held-out runs a single scripted sequence, with nothing left to chance.
+- **`wsl -- bash -lc '…'` expands `$?` and `$1` in an outer shell first.** An `echo exit=$?` reported 0 for a run that exited 1, and loop arguments arrived empty. Put anything with shell variables into a script file and run that.

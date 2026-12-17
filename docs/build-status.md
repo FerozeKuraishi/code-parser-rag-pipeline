@@ -969,3 +969,81 @@ The plan names `qwen2.5-coder:14b` as the default worker. For this milestone bot
 - Only `petclinic-rest` is locked, so the held-out set covers one repository.
 
 **Next milestone:** parser plan milestone 4: merge search scores across parts of the same artifact (`fusion-tests` → `fusion-sql`). That milestone starts by confirming the defect against PostgreSQL.
+
+## Parser plan milestone 4: merge scores across parts of one artifact (December 17, 2026)
+
+Completed the last milestone of the [parser improvement plan](parser-improvement-plan.md). The reported defect reproduced in PostgreSQL and is fixed. The decision rule passed, so the new SQL is kept. The original M2 strict gate is still not met.
+
+### Defect
+
+Vector search and keyword search each already keep only the best part per `(repo, path, nkey)`, but [hybrid search](../src/kb/retrieve/hybrid.py) added their scores together by `source_id`. If vector search chose part 1 of a long API operation and keyword search chose part 2, both parts reached the results as separate hits for the same artifact, each scoring `1/(rrf_k+1)`.
+
+### What changed
+
+- **`src/kb/retrieve/hybrid.py`**: the two deduplicated lists now carry the resolved source's `(repo, path, nkey)`, which for a summary is its parent part's. Each row is tagged with its channel, and `fused` groups by that tuple. Each channel still adds at most one contribution per artifact. The displayed part, and so its content, lines, citation, `chunk_id` and summary, is the one with the best rank in either channel, with ties going to the vector part and then the lower `source_id`. Filters, the ACL reader, the vendor pin, the symbol gate, keyword-only mode, source-type filters, RRF weights, limits and output columns are unchanged. SHA-256 went from `1ac742a7…dbe94` (original) to `41a0ff96…abb8bd` (candidate).
+- **`tests/integration/test_fusion_parts.py`** (new, 6 tests, real PostgreSQL, no model):
+  - vector and keyword search each choose a different part
+  - hybrid returns one hit scoring `2/(rrf_k+1)` that shows and cites part 1 (`api.yaml#L10-L19`)
+  - the same key on two paths stays two results
+  - an unrelated group sees nothing
+  - a retired part adds nothing
+  - a layer-2 summary of part 2 resolves to its part and merges, and no summary row is returned
+
+### Functional evidence
+
+- With the original SQL: **4 failed, 2 passed**. The failures were the merge, distinct-path, retired-part and summary cases, for example `assert 2 == 1` hits for the key. The two passing tests check channel selection and ACL denial (`.build/parser-plan/m4/before-after-final.log`).
+- With the candidate: **6 passed**.
+- Plan regression set (`test_fusion_parts`, `test_hybrid`, `test_enrichment`, `test_mcp`): **28 passed** (`after.log`).
+- Full suite: `bash scripts/test-wsl.sh` with `KB_TEST_DB_URL` set to the disposable `kb_test` database → **636 passed in 465.55 s** (630 plus the 6 new tests), with `ruff format --check` covering 160 files (`full-suite.log`).
+- `ruff check`, `ruff format --check` and `git diff --check`: clean.
+
+### Measurement
+
+Every run used the same WSL index (`index_sha256 6496c933…`), `qwen3-embedding:0.6b`, the `public` group, the configuration in `config/kb.yaml` and the `a4cb2c8` lock. The original and candidate files were swapped in place between runs, and each run's hash was logged. The candidate was fixed before either held-out run, and the held-out set was scored once with each. Every `kb eval --check` run exited 1 on the strict gate after printing its metrics; none failed preflight. Reports are under `~/.local/share/kb-local/data/eval/<run-id>/`.
+
+| Set | Variant | Original (run) | Candidate (run) |
+| --- | --- | --- | --- |
+| Development | baseline-fixed | 27/30, MRR 0.621 (98) | 27/30, MRR 0.621 (102) |
+| Development | ast-vector | 30/30, MRR 0.812 (99) | 30/30, MRR 0.812 (103) |
+| Development | ast-hybrid | 27/30, MRR 0.711 (100) | 27/30, MRR 0.711 (104) |
+| Development | ast-hybrid-symbols | 30/30, MRR 0.848 (101) | 30/30, MRR 0.848 (105) |
+| Held-out | baseline-fixed | 26/30, MRR 0.632 (106) | 26/30, MRR 0.632 (110) |
+| Held-out | ast-vector | 30/30, MRR 0.893 (107) | 30/30, MRR 0.893 (111) |
+| Held-out | ast-hybrid | 27/30, MRR 0.755 (108) | 27/30, **MRR 0.776** (112) |
+| Held-out | ast-hybrid-symbols | 30/30, MRR 0.926 (109) | 30/30, MRR 0.926 (113) |
+
+`kb eval-compare` results (`compare.log`):
+
+- **Development `ast-hybrid`, 100 → 104:** no question gained, lost or changed rank. Misses q001, q006 and q007 are unchanged. Delta: Recall@10 +0.000, MRR +0.000.
+- **Held-out `ast-hybrid`, 108 → 112:**
+  - Gained h013, the multi-part `PUT /visits/{visitId}` operation this fix targets.
+  - Lost h003, the `BindingErrorsResponse(Integer,Integer)` constructor, which fell out of the top ten.
+  - h002 dropped in rank; h010 and h011 remain misses.
+  - By type: `find_code` MRR went from 0.564 to 0.605; `exact_name` is unchanged.
+- **`ast-hybrid-symbols`, the default keyword gate:** identical question by question on both sets.
+- **Latency:** p50 changed by −9 to +5 ms across the hybrid runs, which is within run-to-run noise. No performance cost was measured.
+
+The development baseline was refreshed under the current parser policy (registry 25 after milestone 2), so it differs from the R3 figures. Vector search now finds all 30 development targets, and unconditional hybrid finds 27.
+
+### Decision
+
+- **Fix kept.** The functional checks pass. Against the original `ast-hybrid`, the candidate keeps Recall@10 (0.900 = 0.900 on both sets) and keeps or improves MRR (development +0.000, held-out +0.021).
+- **The gain is small and comes from one artifact.** One held-out question gained and one was lost, so this does not show a general ranking improvement.
+- **M2 strict gate: still open.** Unconditional `ast-hybrid` Recall@10 (0.900) does not exceed `ast-vector` (1.000) on the development set. Independently, on the held-out set it is also below both `ast-vector` and `ast-hybrid-symbols`. No default changed.
+
+### Local Ollama worker record
+
+All four proposals came from `qwen2.5-coder:14b`. Tasks, proposals and envelopes are under ignored `.build/parser-plan/m4/`.
+
+| Task | Outcome |
+| --- | --- |
+| `fusion-tests` 1 | Rejected. The fixture and tests were `async def` (there is no async plugin), every `search_code` call left out the required `groups`, the `search_db` fixture was never imported, and it added an unused import. |
+| `fusion-tests` 2 | **Accepted**. Same contract plus the defect list. The orchestrator removed the unused import again, made the distinct-path test require both citations rather than either one, and ran `ruff format`. |
+| `fusion-sql` 1 | **Accepted**. It returned the edited SQL excerpt with exactly the seven requested changes and nothing else. The orchestrator rewrapped three SQL lines over 100 characters; whitespace only. |
+| summary test (extra) | **Accepted** unchanged. Added because the plan's functional check names summary resolution. It requires a single result, which is stricter than the contract asked for. |
+
+### Limits and next steps
+
+- The parser improvement plan is now complete. Its "later work" remains open: one predeclared lexical weight tested on a fresh independent sample, then intent routing and broader language coverage.
+- The held-out set has now been used once to decide this candidate. A future ranking change should be judged on a fresh sample, or with this set used under the same score-once rule.
+- No parser or publication-policy file changed, so the indexes need no re-sync. Long-running processes such as `kb serve` or `kb watch` pick up the new SQL only after a restart or an image rebuild.
