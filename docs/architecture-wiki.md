@@ -65,18 +65,18 @@ Each embedding model gets its own partial HNSW index, so a second model can be b
 
 ## Search
 
-`kb search` runs a vector search and a keyword search, keeps the best part of each artifact in both lists, and merges them with reciprocal rank fusion. By default, the keyword side counts only when the query contains a token that matches an indexed symbol.
+`kb search` runs a vector search and a keyword search, keeps the best part of each artifact in both lists, and merges them with reciprocal rank fusion. An artifact gets one combined score even when the two lists picked different parts of it, and the result shows the higher-ranked part. By default, the keyword side counts only when the query contains a token that matches an indexed symbol.
 
-Results on the 30 development questions, at the pinned Petclinic commit:
+Results at the pinned Petclinic commit, December 17, 2026. The development set is the 30 questions the system was tuned on. The held-out set is 30 different questions, labeled from the source and reviewed separately, which nothing was tuned on.
 
-| Variant | Recall@10 | MRR@10 |
-| --- | ---: | ---: |
-| Fixed-size chunks, vector only | 0.900 | 0.621 |
-| Syntax chunks, vector only | 0.967 | 0.808 |
-| Syntax chunks, hybrid | 0.900 | 0.711 |
-| Syntax chunks, hybrid with symbol gate (default) | 0.967 | 0.844 |
+| Variant | Development Recall@10 | Development MRR@10 | Held-out Recall@10 | Held-out MRR@10 |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed-size chunks, vector only | 0.900 | 0.621 | 0.867 | 0.632 |
+| Syntax chunks, vector only | 1.000 | 0.812 | 1.000 | 0.893 |
+| Syntax chunks, hybrid | 0.900 | 0.711 | 0.900 | 0.776 |
+| Syntax chunks, hybrid with symbol gate (default) | 1.000 | 0.848 | 1.000 | 0.926 |
 
-With 30 questions, one question moves recall by 3.3 points, and these are the questions the system was tuned on. The original acceptance bar, unconditional hybrid search beating vector search on recall, is not met. An independently labeled held-out set comes next.
+With 30 questions, one question moves recall by 3.3 points. The default gated hybrid ranks best on both sets. The original acceptance bar, unconditional hybrid beating vector search on recall, is still not met.
 
 Generated summaries and cross-encoder reranking are built but switched off: on this corpus, neither passed its retention check.
 
