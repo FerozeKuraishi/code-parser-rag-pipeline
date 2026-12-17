@@ -902,3 +902,70 @@ All proposals ran on local `qwen2.5-coder:14b` (`-GpuLayers 99`, 8,192 context).
 - `scripts/parser-tasks.psd1` still describes `java-wire` as a unified diff; the reviewed task file asked for edited excerpts instead.
 
 **Next milestone:** parser plan milestone 3, freezing an independently labeled held-out evaluation set (`holdout-tests` → `holdout-check` → independent labeling).
+
+## Parser plan milestone 3: independent held-out benchmark (December 17, 2026)
+
+Completed the third milestone of the [parser improvement plan](parser-improvement-plan.md). A second set of 30 search questions, `eval/heldout.yaml`, is labeled and frozen next to the 30-question development set. It uses the same corpus lock (`petclinic-rest` at `a4cb2c8`). No search was run on it and no held-out score has been seen.
+
+### What changed
+
+- **`src/kb/evaluation/holdout.py`** (new): `validate_split(development, heldout, lock)` checks both sets together. Each needs to be a nonempty list of rows with nonblank `id`, `type`, `question` and `repo`, a repo named in the lock, and a nonempty list of nonblank string keys in `expect_any`. IDs and questions must be unique across both sets after NFKC, casefolding and whitespace collapsing. Two questions may share a target. `python -m kb.evaluation.holdout` prints only counts; on failure it prints one fixed line and exits 1, and YAML errors are reported without their text because they can quote file lines. The evaluation runner, the `--check` gate and `eval/golden.yaml` are unchanged.
+- **`tests/unit/test_holdout.py`** (new, 27 tests): duplicates within and across sets, case, whitespace and no-break-space variants, malformed rows, containers and locks, string-instead-of-list and empty targets, shared targets, input immutability, and no question text, ID or key in any error message.
+- **`eval/heldout.yaml`** (new): 15 natural-language questions (`find_code`) and 15 exact-name questions (`exact_name`), IDs `h001`–`h030`. Targets: 22 Java methods or classes, 4 API operations, 2 database tables and 1 configuration key; h013 accepts the PUT operation or its Java controller method. Behaviours were picked from the pinned source to avoid every development target: error handling, request id checks, user roles, Spring Data deletes, the security-off filter chain, JDBC vet, visit and pet mapping, the vet update controller, `GET /oops`, `PUT /visits/{visitId}`, and the `vet_specialties` and `roles` tables.
+
+### Labeling and independent review
+
+1. **Authoring.** The orchestrator wrote the questions from the pinned source (`git archive a4cb2c8`) and a dump of the scanned index keys. No search, ranking or model output was consulted.
+2. **Independent review.** A separate read-only subagent checked every question against the source and the key list. It had no search, database or model access. For each question it checked that the key exists, that the code does what the question says (with file:line evidence), whether another artifact answers equally well, whether the question paraphrases a development question, and whether an exact name is overloaded. Result: 25 OK, 5 FIX, 0 DROP; no paraphrase of q001–q030 and no shared key.
+3. **Fixes applied before freezing:**
+   - h002 reworded so it no longer also matches h017's `addAllErrors`.
+   - h008 reworded to ask for the method rather than the class.
+   - h006 and h010 now also accept their single-method class outline.
+   - h028 also accepts its Java controller method, matching how h013 already accepted both.
+4. **Mechanical checks.** Every key exists in the index, and `kb.evaluation.run.load_questions` loads both sets under the default `public` group at the locked commit. Remaining caveats:
+   - h005 relies on the words "Spring Data", because `JpaPetRepositoryImpl#delete(Pet)` has identical JPQL.
+   - The table keys are shared across the four SQL dialect files, and the hsqldb schemas lack the unique constraints the h014 and h015 questions mention.
+
+### Frozen hashes
+
+```text
+5e80f04e5c6b53bc8992b9cd23bbbb17170f5c5a70ea3a9ab5c91f559a4cc03a  eval/golden.yaml
+51dbcb556f47f8a9f70895eb11b85d615857f403df2ad6ed4de197337d524b21  eval/heldout.yaml
+1824e6fb6606f42530c4a53dd5de71fdbbf2f97df3311f59157c3b85a05f9c3c  eval/corpus-lock.yaml
+```
+
+`eval/golden.yaml` and `eval/corpus-lock.yaml` are byte-identical to their committed versions. The milestone 4 candidate design (the `fusion-sql` contract in `scripts/parser-tasks.psd1`) and its decision rule ([plan §4](parser-improvement-plan.md#4-merge-search-scores-across-parts-of-the-same-artifact)) are frozen at the commit that adds these files, before any held-out score. The held-out set is not for tuning: score it once for the saved original and once for the fixed candidate.
+
+### Evidence
+
+- Before: `pytest tests/unit/test_holdout.py` → collection error, `ModuleNotFoundError: No module named 'kb.evaluation.holdout'` (`.build/parser-plan/m3/before.log`).
+- After: **27 passed** (`after.log`).
+- `python -m kb.evaluation.holdout` → `development=30 heldout=30 repos=1`, exit 0.
+- Error cases in a scratch copy:
+  - Reusing q001's question under a new ID → `validation failed: duplicate question detected`, exit 1.
+  - Unparseable YAML → `validation failed: cannot read eval YAML files`, exit 1.
+- `load_questions` passes for both sets with all 30 targets visible to `public` (`freeze.log`).
+- Full suite: `KB_TEST_DB_URL=postgresql://kb:kb@127.0.0.1:15432/kb_test bash scripts/test-wsl.sh` → **630 passed in 422.74 s** (603 plus the 27 new tests), which includes the plan's `test_eval_cli`, `test_eval_compare` and `integration/test_evaluation` (`full-suite.log`).
+- `ruff check src tests scripts`, `ruff format --check` (159 files) and `git diff --check`: clean.
+- No parser, graph or publication-policy file changed, so no re-sync or Docker refresh is needed.
+
+### Local Ollama worker record
+
+Tasks, proposals and envelopes are under ignored `.build/parser-plan/` (`holdout-tests-113de5…/` and `m3/`).
+
+| Task | Model | Outcome |
+| --- | --- | --- |
+| `holdout-tests` 1 | `qwen2.5-coder:14b` (101 s) | Rejected. Most invalid cases passed an empty held-out list, so they would raise for the wrong reason. Two "malformed" tests used valid data. Normalization, message-leak and shared-target cases were missing. |
+| `holdout-tests` 2 | `qwen2.5-coder:14b` (33 s) | Rejected. The narrowed contract specified every case, but the draft still had four defects. The first "invalid" case was valid. The valid-path tests had no `assert`. The shared-target test used two different targets. The leak check tested the wrong string. The no-break space also came back as mojibake. |
+| `holdout-tests` 3 | `qwen3.6:27b-coding` (205 s) | **Accepted**. Same contract. The orchestrator removed an unused import, converted CRLF line endings, added a docstring and fixed the import order. |
+| `holdout-check` 1 | `qwen2.5-coder:14b` (76 s) | Rejected. It left out `import sys`. Missing keys raised `KeyError`, an empty `expect_any` list passed, and lock values were never checked. The normalizer removed every space instead of collapsing runs. Files were opened without an encoding. |
+| `holdout-check` 2 | `qwen3.6:27b-coding` (168 s) | **Accepted**. The orchestrator made one change: file and YAML errors print a fixed line instead of the exception text. |
+
+The plan names `qwen2.5-coder:14b` as the default worker. For this milestone both its attempts at each task failed review, and the installed `qwen3.6:27b-coding` passed on its first attempt with the same contract. All code still came from local models.
+
+### Limits and next milestone
+
+- The independent reviewer was a separate agent, not a person. A human spot check of the evidence table in this section is still worthwhile; any change to `eval/heldout.yaml` must happen before the first held-out score and must update the recorded hash.
+- Only `petclinic-rest` is locked, so the held-out set covers one repository.
+
+**Next milestone:** parser plan milestone 4: merge search scores across parts of the same artifact (`fusion-tests` → `fusion-sql`). That milestone starts by confirming the defect against PostgreSQL.

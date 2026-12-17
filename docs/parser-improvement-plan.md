@@ -2,7 +2,7 @@
 
 **Start with graph consistency.** An incremental update should give the same answer to “what depends on this method?” as a clean ingest of the same Git commit. The next priority is keeping large Java methods searchable. Then freeze an independent benchmark before changing search ranking.
 
-This is a proposed sequence for the working tree after [revision R3](build-status.md#revision-r3-commit-pinning-retrievalgraphscan-hardening-and-cloud-ready-boundaries-november-27-2026). R3's next planned task was a held-out evaluation. Two reproducible parser issues move ahead of it here. Each row is a separate milestone. Milestones 1 and 2 are complete (see [build status](build-status.md#parser-plan-milestone-1-graph-refresh-during-sync-december-16-2026) and [milestone 2](build-status.md#parser-plan-milestone-2-oversized-nested-java-blocks-december-17-2026)); milestones 3–4 are not started.
+This is a proposed sequence for the working tree after [revision R3](build-status.md#revision-r3-commit-pinning-retrievalgraphscan-hardening-and-cloud-ready-boundaries-november-27-2026). R3's next planned task was a held-out evaluation. Two reproducible parser issues move ahead of it here. Each row is a separate milestone. Milestones 1–3 are complete (see [milestone 1](build-status.md#parser-plan-milestone-1-graph-refresh-during-sync-december-16-2026), [milestone 2](build-status.md#parser-plan-milestone-2-oversized-nested-java-blocks-december-17-2026) and [milestone 3](build-status.md#parser-plan-milestone-3-independent-held-out-benchmark-december-17-2026)); milestone 4 is not started.
 
 | Order | Improvement | Local tasks in order | Evidence needed to finish |
 | --- | --- | --- | --- |
@@ -28,6 +28,7 @@ The [launcher](../scripts/parser-plan.ps1) reads the [task contracts](../scripts
 | --- | --- |
 | `qwen2.5-coder:14b` | Default worker for tests, pure helpers and small patch proposals. Run one task at a time. |
 | `granite4.2:8b` | Optional second attempt on the same small contract with `-Model granite4.2:8b`. Compare both against the same tests. |
+| `qwen3.6:27b-coding` | Slower local fallback when `qwen2.5-coder:14b` fails review twice on one contract. Milestone 3 accepted both of its proposals on the first attempt. |
 | `qwen3-embedding:0.6b` | Existing index and evaluation embedder. Keep fixed across comparisons. |
 
 The launcher prints a unique folder under `.build/parser-plan/` containing `task.txt`, `proposal.json` and the Ollama envelope. The worker checks response structure. The launcher checks completion, the expected path and nonempty content. Neither applies changes or executes generated code. A `.patch` response is a proposed diff for review. Inspect the actual edits inside it.
