@@ -31,7 +31,7 @@
     <text x="74" y="61" font-size="14" font-weight="700" letter-spacing="2.8" fill="#8FB3C6">ARCHITECTURE WIKI &amp; SYSTEM BLUEPRINT</text>
 
     <text x="52" y="138" font-size="58" font-weight="800" letter-spacing="-1.8" fill="#F8FAFC">High-level clarity.</text>
-    <text x="52" y="206" font-size="60" font-weight="800" letter-spacing="-1.8" fill="url(#tealGrad)">Deep-dive precision.</text>
+    <text x="52" y="206" font-size="60" font-weight="800" letter-spacing="-1.8" fill="#5EEAD4">Deep-dive precision.</text>
 
     <text x="54" y="254" font-size="20" fill="#B6CCD8">Deterministic AST parsing, cross-language dependency graphs, hybrid RRF search,</text>
     <text x="54" y="282" font-size="20" fill="#B6CCD8">and zero-trust PostgreSQL Row-Level Security — built locally, ready for AWS Bedrock.</text>

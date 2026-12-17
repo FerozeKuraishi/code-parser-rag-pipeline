@@ -34,7 +34,7 @@
     <rect x="48" y="234" width="224" height="82" rx="10" fill="#F8FAFC" stroke="#94A3B8"/>
     <text x="64" y="259" font-size="16" font-weight="700" fill="#0F2937">Vendor Specs &amp; Registry</text>
     <text x="64" y="280" font-size="13" fill="#475569">OpenAPI · Markdown · Ruled PDFs</text>
-    <text x="64" y="299" font-size="12" font-family="Consolas, monospace" fill="#0284C7">registry/&lt;vendor&gt;.yaml pins v2</text>
+    <text x="64" y="299" font-size="11" font-family="Consolas, monospace" fill="#0284C7">registry/*.yaml pins active v2</text>
 
     <rect x="48" y="328" width="224" height="84" rx="10" fill="#FFFBEB" stroke="#F59E0B"/>
     <text x="64" y="353" font-size="16" font-weight="700" fill="#78350F">Domain Context Repo</text>

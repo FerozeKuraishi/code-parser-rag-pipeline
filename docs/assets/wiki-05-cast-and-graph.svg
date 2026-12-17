@@ -83,7 +83,7 @@
 
     <rect x="646" y="386" width="540" height="62" rx="10" fill="#1E293B" stroke="#FBBF24"/>
     <text x="662" y="410" font-size="13.5" font-weight="700" fill="#FEF3C7">Hop 4–5 · OpenAPI Operation &amp; Indexed Route-Shape Equivalence</text>
-    <text x="662" y="432" font-size="12" font-family="Consolas, monospace" fill="#FDE68A">api:GET /owners/{ownerId} &lt;== route_alias / {} ==&gt; /petclinic/api/owners/{id}</text>
+    <text x="662" y="432" font-size="11.2" font-family="Consolas, monospace" fill="#FDE68A">api:GET /owners/{ownerId}  &lt;-- route_alias / {} --&gt;  /petclinic/api/owners/{id}</text>
 
     <rect x="646" y="470" width="540" height="58" rx="10" fill="#0F3A3D" stroke="#2DD4BF" stroke-width="1.6"/>
     <text x="662" y="494" font-size="13.5" font-weight="700" fill="#CCFBF1">Hop 6 · Cross-Repo Frontend Caller (petclinic-angular)</text>

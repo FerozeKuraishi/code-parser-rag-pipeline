@@ -44,13 +44,13 @@
     <rect x="282" y="142" width="388" height="94" rx="12" fill="#132D3F" stroke="#A78BFA" stroke-opacity="0.75"/>
     <text x="300" y="166" font-size="14.5" font-weight="700" fill="#EDE9FE">2a. Vector CTE Branch (HNSW Cosine)</text>
     <text x="300" y="188" font-size="12.5" fill="#DDD6FE">Fetch LIMIT 4*kv -&gt; DISTINCT ON (repo, path, nkey)</text>
-    <text x="300" y="209" font-size="12" font-family="Consolas, monospace" fill="#C4B5FD">Collapse 11-part OpenAPI ops BEFORE rank r_v = 1..50</text>
+    <text x="300" y="209" font-size="11" font-family="Consolas, monospace" fill="#C4B5FD">Collapse multi-part ops BEFORE rank r_v = 1..50</text>
 
     <!-- Lexical Branch -->
     <rect x="282" y="254" width="388" height="94" rx="12" fill="#132D3F" stroke="#2DD4BF" stroke-opacity="0.75"/>
     <text x="300" y="278" font-size="14.5" font-weight="700" fill="#CCFBF1">2b. Symbol-Gated Lexical CTE Branch (GIN)</text>
     <text x="300" y="300" font-size="12.5" fill="#99F6E4">GIN tsv @@ q + exact symbol (1.0) / trigram (0.5)</text>
-    <text x="300" y="321" font-size="12" font-family="Consolas, monospace" fill="#5EEAD4">exact_symbol gate -&gt; pre-RRF part dedup -&gt; r_k = 1..50</text>
+    <text x="300" y="321" font-size="11" font-family="Consolas, monospace" fill="#5EEAD4">exact_symbol gate -&gt; pre-RRF dedup -&gt; r_k = 1..50</text>
 
     <!-- RRF Fusion -->
     <rect x="696" y="142" width="234" height="206" rx="12" fill="#102B38" stroke="#38BDF8" stroke-opacity="0.75"/>
