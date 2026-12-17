@@ -90,6 +90,7 @@ class Search(SettingsModel):
     k_vector: int = Field(default=50, gt=0)
     k_keyword: int = Field(default=50, gt=0)
     rrf_k: int = Field(default=60, gt=0)
+    keyword_weight: float = Field(default=1.0, gt=0, le=1)
     final_k: int = Field(default=12, gt=0)
     graph_hops: int = Field(default=2, ge=0)
 

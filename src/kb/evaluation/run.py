@@ -20,7 +20,10 @@ from kb.providers import create_embedder, create_reranker, create_store
 from kb.retrieve.hybrid import search_code
 
 BASE_VARIANTS = ("baseline-fixed", "ast-vector", "ast-hybrid", "ast-hybrid-symbols")
-VARIANTS = BASE_VARIANTS + ("ast-hybrid-summary", "ast-hybrid-rerank")
+VARIANTS = BASE_VARIANTS + ("ast-hybrid-summary", "ast-hybrid-rerank", "ast-hybrid-weighted")
+
+# Predeclared in docs/parser-improvement-plan.md section 5; not tuned on evaluation results.
+WEIGHTED_KEYWORD = 0.5
 
 
 def load_questions(config, golden: Path, groups: list[str]):
@@ -195,6 +198,11 @@ def run_evaluation(
                 variant_config.search.keyword_gate = "always"
             elif name == "ast-hybrid-symbols":
                 variant_config.search.keyword_gate = "exact_symbol"
+            elif name == "ast-hybrid-weighted":
+                variant_config.search.keyword_gate = "always"
+            variant_config.search.keyword_weight = (
+                WEIGHTED_KEYWORD if name == "ast-hybrid-weighted" else 1.0
+            )
             results, details = [], []
             for index, question in enumerate(questions, 1):
                 start = time.perf_counter()
