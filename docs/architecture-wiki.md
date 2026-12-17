@@ -75,8 +75,20 @@ Results at the pinned Petclinic commit, December 17, 2026. The development set i
 | Syntax chunks, vector only | 1.000 | 0.812 | 1.000 | 0.893 |
 | Syntax chunks, hybrid | 0.900 | 0.711 | 0.900 | 0.776 |
 | Syntax chunks, hybrid with symbol gate (default) | 1.000 | 0.848 | 1.000 | 0.926 |
+| Syntax chunks, hybrid with keywords at half weight (opt-in) | 0.933 | 0.729 | 0.933 | 0.812 |
 
 With 30 questions, one question moves recall by 3.3 points. The default gated hybrid ranks best on both sets. The original acceptance bar, unconditional hybrid beating vector search on recall, is still not met.
+
+Halving the keyword side's weight (`search.keyword_weight: 0.5`) was tested once on a third, fresh set of 30 questions across Petclinic, its Angular client and a Terraform VPC module. The weight was fixed before the questions were written.
+
+| Fresh set | Recall@10 | MRR@10 |
+| --- | ---: | ---: |
+| Syntax chunks, vector only | 1.000 | 0.856 |
+| Syntax chunks, hybrid | 0.933 | 0.814 |
+| Syntax chunks, hybrid with keywords at half weight | 0.967 | 0.841 |
+| Syntax chunks, hybrid with symbol gate (default) | 1.000 | 0.881 |
+
+The half weight lifts unconditional hybrid on every set without losing a question, so it stays available as an opt-in. Vector search already finds every target in all three sets, so these questions cannot show hybrid beating it.
 
 Generated summaries and cross-encoder reranking are built but switched off: on this corpus, neither passed its retention check.
 
