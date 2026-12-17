@@ -850,7 +850,10 @@ All proposals ran on local `qwen2.5-coder:14b` (`-GpuLayers 99`, 8,192 context) 
 
 ### Limits and next milestone
 
-- The Docker runtime (`kb_app`, `kb-watch` container) still runs the previous image and graph version 3. It needs an image rebuild and `kb-watch` restart to pick up this change; that was not done here.
+- Docker runtime refreshed after the commit. `docker compose --profile app build kb-watch` produced image `sha256:eaf558e7…75be` (only the source layer rebuilt; pinned downloads came from the build cache). The first `up -d --no-deps kb-watch` restart crash-looped: `--no-deps` skipped `kb-migrate`, and R3's `004_repo_pin_and_indexes.sql` had never been applied to `kb_app` (`column "pinned_sha" does not exist`). `docker compose --profile app run --rm --no-deps kb-migrate` applied it (additive, idempotent), and the watcher then stayed up. Always run `kb-migrate` when deploying a new image.
+  - Installed `ingest.py`, `parse/registry.py` and `parse/graph_refresh.py` match the checkout by SHA-256; `registry_version()` is 24 in the container.
+  - Watcher startup jobs 235–239 re-derived all five `kb_app` repositories under registry 24 with **0 new embeddings**. A following `kb reconcile --json` parsed 0 files and embedded 0 in every repository. `kb doctor --json`: **10/10**.
+  - Default `kb impact 'table:PUBLIC.OWNERS' --hops 6` stops at the explicit 500-result cap with a warning: Docker also indexes `spring-petclinic-demo` (108 of the 500 results), and its `petclinic-rest` is unpinned at upstream `476026a`. With `--rels reads,contains,calls,exposes,route_alias,calls_api,uses_type,implements`, **483** results reach entity (1), repository (3), controller (3), API operation (4) and Angular `OwnerService.getOwnerById` (6, at `petclinic-angular@9dad461`). Evidence: `.build/parser-plan/m1/docker-*.json`.
 - API-contract bindings already flow through recorded dependencies and are unchanged. Refresh covers Java and Markdown owners only; Python, TypeScript, Kotlin and JavaScript links keep their existing dependency tracking.
 - The worker run left the WSL loopback bridge stale (TCP accepted, Postgres handshake dropped); restarting `scripts/wsl-loopback.py` fixed it, as recorded in R3.
 
