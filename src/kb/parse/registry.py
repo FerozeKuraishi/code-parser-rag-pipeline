@@ -79,7 +79,8 @@ EXTENSIONS = {
 
 # v2: generated-contract `exposes` and literal server `route_alias` links.
 # v3: Python links need proven lexical bindings; import candidates are tracked in both roots.
-GRAPH_VERSION = 3
+# v4: unchanged Java/Markdown owners re-derive links when another file changes their targets.
+GRAPH_VERSION = 4
 
 
 def registry_version():

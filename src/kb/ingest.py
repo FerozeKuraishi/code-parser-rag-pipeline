@@ -16,6 +16,7 @@ from kb.embed.cache import prepare_vectors
 from kb.enrich.summarize import enrich
 from kb.load import CHUNK_COLUMNS, publish
 from kb.models import Chunk, IngestResult
+from kb.parse.graph_refresh import extra_graph_paths
 from kb.parse.registry import (
     ParserRegistry,
     expand_dependencies,
@@ -251,7 +252,12 @@ def ingest_repo(
             edges.extend(parsed_edges)
             parsed_files += int(matched)
             parsed_paths.add(relative)
-        edges.extend(chunker.graph(repo, parsed_paths, chunks))
+        extra = (
+            extra_graph_paths(repo, documents, existing, chunks, changed)
+            if stage == "all" and changed
+            else set()
+        )
+        edges.extend(chunker.graph(repo, parsed_paths | extra, chunks))
         dependencies = (
             {}
             if changed is None
@@ -260,6 +266,10 @@ def ingest_repo(
             }
         )
         dependencies.update(chunker.dependencies)
+        for path in extra:
+            dependencies[path] = sorted(
+                set(old_dependencies.get(path, [])) | set(chunker.dependencies.get(path, []))
+            )
         # Summaries whose parent code is unchanged remain valid even in a changed file.
         previous = {chunk.chunk_id: chunk for chunk in existing}
         current = {chunk.chunk_id: chunk for chunk in chunks}
@@ -328,7 +338,7 @@ def ingest_repo(
             vectors,
             model,
             files,
-            changed_paths=changed,
+            changed_paths=None if changed is None else changed | extra,
             edges=edges,
             citations=citations,
             chunker_version=registered["chunker_version"] if stage == "enrich" else chunker.version,
