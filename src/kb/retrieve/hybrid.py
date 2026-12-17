@@ -145,7 +145,8 @@ def _search_candidates(
                 FROM keyword_top
             ), fused AS (
                 SELECT (array_agg(source_id ORDER BY r,channel,source_id))[1] AS source_id,
-                    sum(1.0/(%(rrf)s+r)) AS score,
+                    sum((CASE WHEN channel=1 THEN %(kw)s::numeric ELSE 1.0 END)
+                        /(%(rrf)s+r)) AS score,
                     (array_agg(origin_id ORDER BY r,channel,source_id))[1] AS origin_id
                 FROM (SELECT * FROM v UNION ALL SELECT * FROM k) lists
                 GROUP BY repo,path,nkey
@@ -175,6 +176,7 @@ def _search_candidates(
                 "kk": config.search.k_keyword,
                 "kk_raw": max(config.search.k_keyword * 4, limit * 4),
                 "rrf": config.search.rrf_k,
+                "kw": config.search.keyword_weight if mode == "hybrid" else 1.0,
                 "k": limit,
             },
         ).fetchall()

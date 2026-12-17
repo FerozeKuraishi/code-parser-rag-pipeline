@@ -1048,3 +1048,95 @@ All four proposals came from `qwen2.5-coder:14b`. Tasks, proposals and envelopes
 - The held-out set has now been used once to decide this candidate. A future ranking change should be judged on a fresh sample, or with this set used under the same score-once rule.
 - No parser or publication-policy file changed, so the indexes need no re-sync. Long-running processes such as `kb serve` or `kb watch` pick up the new SQL only after a restart or an image rebuild.
 - Deployed December 17, 2026: branch `parser-graph-refresh` pushed to `origin`. `docker compose --profile app up -d --build --wait` built image `sha256:52d975b5…1ad4`, ran `kb-migrate` (exit 0) and restarted `kb-watch` (0 restarts since). The installed `kb.retrieve.hybrid` contains the per-artifact `fused` CTE; `kb doctor --json` reports **10/10**; a container `kb search 'update a visit' --mode hybrid` returns `api:PUT /visits/{visitId}` once, at rank 1.
+
+## Parser plan milestone 5: one predeclared keyword weight (December 17, 2026)
+
+Completed [milestone 5 of the parser improvement plan](parser-improvement-plan.md#5-test-one-predeclared-keyword-weight), the plan's first item of later work. One keyword weight, **w = 0.5**, was tested in an opt-in evaluation variant on a new, independently written 30-question sample. The weight and decision rule were committed (`49103de`) before the sample existed and before any weighted run. The sample was committed (`ad04ad6`) before any variant scored it, and the code (`5c6c140`) before any measurement.
+
+**Result:** the strict gate stays open. Vector search found all 30 fresh targets, so no hybrid variant could beat it on recall. The weighted variant beat unconditional hybrid on all three sets without losing a question, so it stays as an opt-in variant. No default changed.
+
+### What changed
+
+- **`src/kb/config.py`**: `search.keyword_weight` (float, default **1.0**, must be above 0 and at most 1).
+- **`src/kb/retrieve/hybrid.py`**: in the `fused` CTE the keyword channel's term becomes `w/(rrf_k + r)`; the vector term stays `1/(rrf_k + r)`. The weight is a bound parameter cast to `numeric`, so at the default the score arithmetic is exactly what it was. It applies only in hybrid mode; keyword-only mode keeps `1/(rrf_k + r)`. Ranks, the displayed-part choice, filters and access checks are unchanged.
+- **`src/kb/evaluation/run.py`**: opt-in variant `ast-hybrid-weighted` (keyword gate `always`, weight `WEIGHTED_KEYWORD = 0.5`). Every other variant pins the weight to 1.0, so a configured weight cannot change what they measure. `BASE_VARIANTS` and the `--check` gate are unchanged.
+- **`tests/integration/test_keyword_weight.py`** (new, 10 tests): a merged hit scores `1.5/(rrf_k + 1)`; a keyword-only hit scores half its keyword-mode score and ranks below the vector-found artifact; keyword mode ignores the weight; the default keeps `2/(rrf_k + 1)`; an unrelated group sees nothing; 0, −0.5 and 1.5 are rejected; the variant stores weight 0.5 and gate `always` without changing its input; `ast-hybrid` stores 1.0 even when the configuration says 0.5.
+- **`eval/fresh/questions.yaml`** and **`eval/fresh/corpus-lock.yaml`** (new): the fresh sample with its own lock, so the development and held-out files are untouched.
+
+### Fresh sample
+
+- **Make-up:** 15 `find_code` and 15 `exact_name`, ids `f001`–`f030`. 20 on `petclinic-rest` at `a4cb2c8`, 5 on `petclinic-angular` at `9dad461` and 5 on `terraform-aws-vpc` at `b3abd6d`. Targets include Java methods, a class annotation, a table, a configuration key, a readme section, an API operation, Angular service methods and Terraform resources.
+- **Authoring.** The orchestrator had seen per-question results for the existing sets, so a separate subagent wrote the questions from the pinned source exports and index key lists only. It had no search, database, model or report access, and avoided all 64 earlier targets and 60 earlier questions.
+- **Independent review.** A second read-only subagent with the same limits checked every label: 29 OK, 1 FIX, 0 DROP.
+- **Fixes before freezing:**
+  - f008 claimed visits are cascade-deleted with their pet, but only the H2 schema cascades. It was reworded to "references its pet through a required foreign key", which holds in all four dialects (checked).
+  - f015 asked for the Spring Data twin of q020's exact method and signature. It was replaced by a target picked by a fixed rule (the first non-test Java method, in key order, whose name is unique and whose class no question uses): `Person#getFirstName()`.
+  - f023 was reworded for accuracy.
+- **Checks:** `validate_split(golden + heldout, fresh, lock)` passes for all 90 questions. `load_questions` sees every target under `public` at the locked commits for all three sets (`.build/parser-plan/lw/freeze.log`).
+- **Caveat:** both subagents are cloud agents, not people. Labeling is the orchestrator's validation role, not implementation, and this record makes that explicit.
+
+### Frozen hashes
+
+```text
+75e2caaf08a2aff98ff255594ab7bd9daa2b93cd2651ed1fa72f09993075bbe1  eval/fresh/questions.yaml
+3f60ab865eafa67e1d052ac52106d1fb06270d1cb1f1c69d8c20ff53405db8e0  eval/fresh/corpus-lock.yaml
+5e80f04e5c6b53bc8992b9cd23bbbb17170f5c5a70ea3a9ab5c91f559a4cc03a  eval/golden.yaml (unchanged)
+51dbcb556f47f8a9f70895eb11b85d615857f403df2ad6ed4de197337d524b21  eval/heldout.yaml (unchanged)
+1824e6fb6606f42530c4a53dd5de71fdbbf2f97df3311f59157c3b85a05f9c3c  eval/corpus-lock.yaml (unchanged)
+```
+
+### Evidence
+
+- Before: the 10 new tests fail with `"Search" object has no field "keyword_weight"` (`.build/parser-plan/lw/before.log`). After: focused set (weight, fusion, hybrid, evaluation, config) **56 passed** (`after.log`).
+- Full suite: `KB_TEST_DB_URL=postgresql://kb:kb@127.0.0.1:15432/kb_test bash scripts/test-wsl.sh` → **646 passed in 442.66 s** (636 plus the 10 new tests). `ruff check`, `ruff format --check` (161 files) and `git diff --check`: clean (`full-suite.log`).
+- Measurement: `.build/parser-plan/lw/measure.sh`, all at commit `5c6c140` with `hybrid.py` SHA-256 `406adaa2…` (`measure.log`). Each run happened once. The petclinic-rest index is `6496c933` (as in milestone 4); the fresh runs cover three repositories, index `8820693c`.
+
+| Set | Variant (run) | Recall@10 | MRR@10 | p50 / p95 ms |
+| --- | --- | ---: | ---: | ---: |
+| Fresh | `baseline-fixed` (116) | 0.600 | 0.506 | 42 / 85 |
+| Fresh | `ast-vector` (117) | **1.000** | 0.856 | 266 / 318 |
+| Fresh | `ast-hybrid` (118) | 0.933 | 0.814 | 306 / 375 |
+| Fresh | `ast-hybrid-symbols` (119) | **1.000** | **0.881** | 314 / 384 |
+| Fresh | `ast-hybrid-weighted` (120) | 0.967 | 0.841 | 298 / 337 |
+| Development | `ast-hybrid-weighted` (114) | 0.933 | 0.729 | 308 / 341 |
+| Held-out | `ast-hybrid-weighted` (115) | 0.933 | 0.812 | 308 / 356 |
+
+For comparison, unconditional `ast-hybrid` scored 0.900 / 0.711 on development (run 104) and 0.900 / 0.776 on held-out (run 112), and `ast-vector` 1.000 on both.
+
+`kb eval-compare`, weighted against unconditional hybrid (`compare.log`). The development and held-out pairs come from different code commits on the same index; at the default weight the scoring is unchanged by construction.
+
+| Set | Gained | Lost | Rank improved | Rank regressed | Still missed |
+| --- | --- | --- | --- | --- | --- |
+| Fresh | f006 | none | f010, f022, f026 | f014 | f027 |
+| Development | q006 | none | q002, q005, q008, q010, q011, q015 | q025 | q001, q007 |
+| Held-out | h011 | none | h002, h005, h012 | none | h003, h010 |
+
+All gains are `find_code` questions; `exact_name` recall stays at 1.000 on every set. Against `ast-vector` on the fresh set, the weighted variant lost f027 (the Terraform Elastic IP question, which unconditional hybrid also misses), improved four ranks and regressed three.
+
+### Decision (rule fixed in `49103de`)
+
+- **Strict gate: open.** Fresh Recall@10 0.967 does not exceed `ast-vector`'s 1.000. Because `ast-vector` found all 30 fresh targets, the rule records this as the sample being unable to show a recall gain, not as the weight failing.
+- **Opt-in variant: kept.** On the fresh sample its Recall@10 (0.967 ≥ 0.933) and MRR (0.841 ≥ 0.814) are both at least those of `ast-hybrid`. The development and held-out sets point the same way.
+- **Defaults: unchanged,** and no recommendation to change them. The recommendation condition needed the strict gate. Also, `ast-hybrid-symbols`, the current hybrid default, scored higher on the fresh sample (1.000 / 0.881).
+
+### Local Ollama worker record
+
+Tasks and proposals are under ignored `.build/parser-plan/` (`weight-*-<id>/` and `lw/`).
+
+| Task | Model | Outcome |
+| --- | --- | --- |
+| `weight-tests` 1 | `qwen2.5-coder:14b` | Rejected. The docstring lost its quotes, there was an invalid `in … and not in …` assert, the keyword-only hit was expected to rank first, list lengths were assumed, and `golden={}` was passed. |
+| `weight-tests` 2 | `qwen2.5-coder:14b` | Rejected. The docstring was still unterminated and the last test still passed `golden={}`. |
+| `weight-tests` 3 | `qwen3.6:27b-coding` | **Accepted**. Only `ruff format` changed it. |
+| `weight-sql` 1 | `qwen2.5-coder:14b` | Rejected. It changed only `config.py`. |
+| `weight-sql` 2 | `qwen2.5-coder:14b` | Rejected. It had no change to the sum, no `kw` parameter and a duplicated `SELECT`. |
+| `weight-sql` 3 | `qwen3.6:27b-coding` | **Accepted**. The content was correct; hunk line numbers were wrong, so it was applied by content. The orchestrator added the `::numeric` cast and wrapped one line. |
+| `weight-variant` 1 | `qwen2.5-coder:14b` | Rejected. It showed the new constant as context and put the branch inside the per-question loop with a dangling `else`. |
+| `weight-variant` 2 | `qwen2.5-coder:14b` | **Accepted** with a diff repair. One added line was marked as context and the indentation was flattened; the logic matched the contract. |
+
+### Limits and next steps
+
+- The fresh sample has now been scored once and is no longer fresh for a later ranking change.
+- Vector search reached the recall ceiling on every set so far, so these samples cannot show a hybrid recall gain. A harder or larger sample, written the same way, would be needed to test the strict gate meaningfully.
+- No parser or publication policy changed, so no re-sync is needed. The new setting is not in the Docker image until it is rebuilt; at the default weight its behaviour is identical.
+- **Next:** the plan's remaining later work, intent routing (deferred until this effect was measured) and language coverage counts. Each needs the user's go-ahead.

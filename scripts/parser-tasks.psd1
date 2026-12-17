@@ -184,4 +184,109 @@ mode, symbol gate, source type filter, final limit and return column order. No r
 schema or default changes. Keep query input bound as data.
 '@
     }
+    'weight-tests' = @{
+        Output = 'tests/integration/test_keyword_weight.py'
+        Inputs = @('tests/integration/test_fusion_parts.py')
+        Prompt = @'
+Write one new pytest module that fails until a keyword_weight setting exists. Start exactly with:
+"""Keyword channel weight in hybrid fusion (local worker, reviewed)."""
+
+import psycopg
+import pytest
+import test_evaluation
+import test_fusion_parts
+from pydantic import ValidationError
+
+from kb.config import Search
+from kb.evaluation.run import BASE_VARIANTS, VARIANTS, run_evaluation
+from kb.retrieve.hybrid import search_code
+
+pytestmark = pytest.mark.integration
+
+search_db = test_fusion_parts.search_db
+fusion_db = test_fusion_parts.fusion_db
+evaluation_fixture = test_evaluation.evaluation_fixture
+
+
+def hits(cfg, mode, groups=("public",)):
+    return search_code(cfg, test_fusion_parts.QUERY, mode=mode,
+        embedder=test_fusion_parts.AxisVector(), k=10, source_types=["api"], groups=list(groups))
+
+
+def add_keyword_only(cfg):
+    with psycopg.connect(cfg.db_url) as conn:
+        conn.execute(
+            """INSERT INTO kb_chunk
+            (chunk_id,nkey,source_type,artifact_kind,layer,repo,path,commit_sha,symbol,part,
+             start_line,end_line,acl_groups,content,embed_text,lexical_text,content_hash,
+             chunker_version,is_current)
+            VALUES ('kw1','api:GET /keyword','api','operation',1,'fixture','kw.yaml','abc',
+                    'GET /keyword',1,1,5,ARRAY['public'],%s,%s,%s,decode('0c','hex'),1,true)""",
+            ("zebrafish quota zebrafish quota",) * 3,
+        )
+
+Then write these tests, each a plain def (no async), using real search_code and no mocks:
+1 test_weight_scales_only_the_keyword_channel(fusion_db): set cfg.search.keyword_weight = 0.5.
+  hits(cfg,"hybrid") has exactly one hit with nkey "api:GET /fusion"; its chunk_id is "fu1" and
+  score == pytest.approx(1.5 / (cfg.search.rrf_k + 1)).
+2 test_keyword_only_hit_is_scaled(fusion_db): call add_keyword_only, set the weight to 0.5. Take
+  kw1's score from hits(cfg,"keyword") and kw1's score from hits(cfg,"hybrid"). Assert hybrid ==
+  pytest.approx(0.5 * keyword) and that kw1 comes after the "api:GET /fusion" hit in hybrid order.
+3 test_keyword_mode_ignores_the_weight(fusion_db): weight 0.5; hits(cfg,"keyword") chunk ids are
+  ["fu2"] and its score == pytest.approx(1 / (cfg.search.rrf_k + 1)).
+4 test_default_weight_keeps_equal_channels(fusion_db): Search().keyword_weight == 1.0 and the
+  hybrid "api:GET /fusion" score == pytest.approx(2 / (cfg.search.rrf_k + 1)).
+5 test_weighted_search_still_filters_groups(fusion_db): weight 0.5; hits(cfg,"hybrid",("nobody",))
+  == [].
+6 test_weight_must_be_in_range: parametrize bad in [0, -0.5, 1.5]; pytest.raises(ValidationError)
+  for Search(keyword_weight=bad). Separately Search(keyword_weight=0.5).keyword_weight == 0.5.
+7 test_weighted_variant_is_opt_in(evaluation_fixture): cfg, golden, _ = evaluation_fixture.
+  Assert "ast-hybrid-weighted" in VARIANTS and not in BASE_VARIANTS. Run
+  run_evaluation(cfg, variant="ast-hybrid-weighted", golden=golden, groups=["public"]). Read
+  config from kb_eval_run (SELECT variant,config) with psycopg on cfg.db_url; assert
+  config["search"]["keyword_weight"] == 0.5 and config["search"]["keyword_gate"] == "always".
+  Assert cfg.search.keyword_weight == 1.0 afterwards (input not mutated).
+8 test_other_variants_pin_equal_weight(evaluation_fixture): set cfg.search.keyword_weight = 0.5,
+  run variant "ast-hybrid", and assert the stored config["search"]["keyword_weight"] == 1.0.
+'@
+    }
+    'weight-sql' = @{
+        Output = 'weight.patch'
+        Inputs = @('src/kb/retrieve/hybrid.py')
+        Prompt = @'
+Propose one minimal unified diff touching only src/kb/config.py and src/kb/retrieve/hybrid.py.
+config.py today contains exactly this class (Field is already imported):
+class Search(SettingsModel):
+    include_summaries: bool = False
+    keyword_gate: Literal["always", "exact_symbol"] = "exact_symbol"
+    k_vector: int = Field(default=50, gt=0)
+    k_keyword: int = Field(default=50, gt=0)
+    rrf_k: int = Field(default=60, gt=0)
+    final_k: int = Field(default=12, gt=0)
+    graph_hops: int = Field(default=2, ge=0)
+Add the line keyword_weight: float = Field(default=1.0, gt=0, le=1) directly after rrf_k.
+In hybrid.py, inside the fused CTE only, change sum(1.0/(%(rrf)s+r)) so rows with channel 1
+(keyword) contribute %(kw)s/(%(rrf)s+r) and rows with channel 0 (vector) keep 1.0/(%(rrf)s+r).
+Add "kw": config.search.keyword_weight if mode == "hybrid" else 1.0 to the parameter dict next to
+"rrf". Keep the weight a bound parameter, never formatted into SQL. Change nothing else: ranks,
+array_agg winner order, GROUP BY, filters, ACL reader, vendor pin, gates, limits, return columns.
+'@
+    }
+    'weight-variant' = @{
+        Output = 'variant.patch'
+        Inputs = @('src/kb/evaluation/run.py')
+        StartAt = '        for name in variants:'
+        Prompt = @'
+Propose one minimal unified diff touching only src/kb/evaluation/run.py. It now begins with:
+BASE_VARIANTS = ("baseline-fixed", "ast-vector", "ast-hybrid", "ast-hybrid-symbols")
+VARIANTS = BASE_VARIANTS + ("ast-hybrid-summary", "ast-hybrid-rerank")
+Append "ast-hybrid-weighted" to VARIANTS only, never BASE_VARIANTS. Below VARIANTS add
+# Predeclared in docs/parser-improvement-plan.md section 5; not tuned on evaluation results.
+WEIGHTED_KEYWORD = 0.5
+In the loop shown below, the ast-hybrid-weighted variant sets keyword_gate = "always" and
+keyword_weight = WEIGHTED_KEYWORD on variant_config.search. Every other variant sets
+variant_config.search.keyword_weight = 1.0. It must otherwise behave like ast-hybrid: hybrid mode,
+no summaries, no reranker. Do not change metadata, scoring, locks, persistence or other variants.
+'@
+    }
 }
