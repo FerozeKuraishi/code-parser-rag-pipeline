@@ -31,7 +31,9 @@ def test_target_change(pipeline, adding):  # noqa: F811
     args = dict(source=source, embedder=CountingEmbedder())
     target = repo / "B.java"
     body = "package demo; class B { void save() {} }"
-    (repo / "Caller.java").write_text("package demo; class Caller { B b; void run() { b.save(); } }")
+    (repo / "Caller.java").write_text(
+        "package demo; class Caller { B b; void run() { b.save(); } }"
+    )
     (repo / "guide.md").write_text("# Guide\njava:demo.B#save()\n")
     (repo / "other.md").write_text("# Unrelated\njava:demo.A#value()\n")
     if not adding:
@@ -66,7 +68,9 @@ def test_target_change(pipeline, adding):  # noqa: F811
 def test_overload_ambiguity_and_failed_publication(pipeline, monkeypatch):  # noqa: F811
     cfg, source, git, repo = pipeline
     args = dict(source=source, embedder=CountingEmbedder())
-    (repo / "Caller.java").write_text("package demo; class Caller { B b; void run() { b.save(1); } }")
+    (repo / "Caller.java").write_text(
+        "package demo; class Caller { B b; void run() { b.save(1); } }"
+    )
     target = repo / "B.java"
     initial = "package demo; class B { void save(int id) {} }"
     target.write_text(initial)

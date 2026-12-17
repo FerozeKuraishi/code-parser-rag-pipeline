@@ -1,0 +1,152 @@
+# Held-out set, authored from the pinned source without viewing ranked results.
+# Not for tuning: score it once per frozen candidate. Development set is eval/golden.yaml.
+- id: h001
+  type: find_code
+  repo: petclinic-rest
+  question: Which handler answers a database constraint violation with a 404 problem response?
+  expect_any: ["java:org.springframework.samples.petclinic.rest.advice.ExceptionControllerAdvice#handleDataIntegrityViolationException(DataIntegrityViolationException,HttpServletRequest)"]
+- id: h002
+  type: find_code
+  repo: petclinic-rest
+  question: Where does the 400 problem response format each bean validation field error with its field, message and rejected value?
+  expect_any: ["java:org.springframework.samples.petclinic.rest.advice.ExceptionControllerAdvice#handleMethodArgumentNotValidException(MethodArgumentNotValidException,HttpServletRequest)"]
+- id: h003
+  type: find_code
+  repo: petclinic-rest
+  question: Where is a request body id flagged when it is sent without a path id or does not match it?
+  expect_any: ["java:org.springframework.samples.petclinic.rest.controller.BindingErrorsResponse#BindingErrorsResponse(Integer,Integer)"]
+- id: h004
+  type: find_code
+  repo: petclinic-rest
+  question: Where are role names given a ROLE_ prefix before a user is stored, rejecting users with no roles?
+  expect_any: ["java:org.springframework.samples.petclinic.service.UserServiceImpl#saveUser(User)"]
+- id: h005
+  type: find_code
+  repo: petclinic-rest
+  question: Which Spring Data override deletes a pet's visits with a JPQL statement before deleting the pet?
+  expect_any: ["java:org.springframework.samples.petclinic.repository.springdatajpa.SpringDataPetRepositoryImpl#delete(Pet)"]
+- id: h006
+  type: find_code
+  repo: petclinic-rest
+  question: Where does the application permit every request and switch off CSRF when security is disabled?
+  expect_any: ["java:org.springframework.samples.petclinic.security.DisableSecurityConfig#filterChain(HttpSecurity)", "java:org.springframework.samples.petclinic.security.DisableSecurityConfig"]
+- id: h007
+  type: find_code
+  repo: petclinic-rest
+  question: How does the JDBC vet repository attach specialties to each vet after loading vets sorted by name?
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcVetRepositoryImpl#findAll()"]
+- id: h008
+  type: find_code
+  repo: petclinic-rest
+  question: Which extractor method returns a null foreign key when a pet row has no visit?
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcPetVisitExtractor#mapForeignKey(ResultSet)"]
+- id: h009
+  type: find_code
+  repo: petclinic-rest
+  question: Where does the JDBC visit repository load one pet and set it on each of that pet's visits?
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcVisitRepositoryImpl#findByPetId(Integer)"]
+- id: h010
+  type: find_code
+  repo: petclinic-rest
+  question: Which row mapper issues an extra query to load the pet for every visit row it maps?
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcVisitRepositoryImpl.JdbcVisitRowMapperExt#mapRow(ResultSet,int)", "java:org.springframework.samples.petclinic.repository.jdbc.JdbcVisitRepositoryImpl.JdbcVisitRowMapperExt"]
+- id: h011
+  type: find_code
+  repo: petclinic-rest
+  question: When a vet is updated over REST, where are its specialties replaced and looked up again by name?
+  expect_any: ["java:org.springframework.samples.petclinic.rest.controller.v1.VetRestControllerV1#updateVet(Integer,VetDto)"]
+- id: h012
+  type: find_code
+  repo: petclinic-rest
+  question: Which API operation always fails so that clients can see a sample error response?
+  expect_any: ["api:GET /oops"]
+- id: h013
+  type: find_code
+  repo: petclinic-rest
+  question: Which API operation replaces an existing visit identified by its id?
+  expect_any: ["api:PUT /visits/{visitId}", "java:org.springframework.samples.petclinic.rest.controller.v1.VisitRestControllerV1#updateVisit(Integer,VisitFieldsDto)"]
+- id: h014
+  type: find_code
+  repo: petclinic-rest
+  question: Which table links veterinarians to their specialties and forbids repeating a pair?
+  expect_any: ["table:PUBLIC.VET_SPECIALTIES"]
+- id: h015
+  type: find_code
+  repo: petclinic-rest
+  question: Which table stores the roles granted to each username, unique per role and user?
+  expect_any: ["table:PUBLIC.ROLES"]
+- id: h016
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate JdbcPetVisitExtractor.mapPrimaryKey.
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcPetVisitExtractor#mapPrimaryKey(ResultSet)"]
+- id: h017
+  type: exact_name
+  repo: petclinic-rest
+  question: Find BindingErrorsResponse.addAllErrors(BindingResult).
+  expect_any: ["java:org.springframework.samples.petclinic.rest.controller.BindingErrorsResponse#addAllErrors(BindingResult)"]
+- id: h018
+  type: exact_name
+  repo: petclinic-rest
+  question: Where is BindingErrorsResponse.toJSON?
+  expect_any: ["java:org.springframework.samples.petclinic.rest.controller.BindingErrorsResponse#toJSON()"]
+- id: h019
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate ExceptionControllerAdvice.handleGeneralException.
+  expect_any: ["java:org.springframework.samples.petclinic.rest.advice.ExceptionControllerAdvice#handleGeneralException(Exception,HttpServletRequest)"]
+- id: h020
+  type: exact_name
+  repo: petclinic-rest
+  question: Find JdbcPetTypeRepositoryImpl.findByName(String).
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcPetTypeRepositoryImpl#findByName(String)"]
+- id: h021
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate JpaVetRepositoryImpl.findById.
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jpa.JpaVetRepositoryImpl#findById(int)"]
+- id: h022
+  type: exact_name
+  repo: petclinic-rest
+  question: Find SpringDataPetTypeRepositoryImpl.delete(PetType).
+  expect_any: ["java:org.springframework.samples.petclinic.repository.springdatajpa.SpringDataPetTypeRepositoryImpl#delete(PetType)"]
+- id: h023
+  type: exact_name
+  repo: petclinic-rest
+  question: Where is VetRestControllerV1.addVet declared?
+  expect_any: ["java:org.springframework.samples.petclinic.rest.controller.v1.VetRestControllerV1#addVet(VetDto)"]
+- id: h024
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate OwnerRestControllerV1.updateOwnersPet(Integer, Integer, PetFieldsDto).
+  expect_any: ["java:org.springframework.samples.petclinic.rest.controller.v1.OwnerRestControllerV1#updateOwnersPet(Integer,Integer,PetFieldsDto)"]
+- id: h025
+  type: exact_name
+  repo: petclinic-rest
+  question: Find UserRestControllerV1.addUser.
+  expect_any: ["java:org.springframework.samples.petclinic.rest.controller.v1.UserRestControllerV1#addUser(UserDto)"]
+- id: h026
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate JdbcPetRowMapper.mapRow.
+  expect_any: ["java:org.springframework.samples.petclinic.repository.jdbc.JdbcPetRowMapper#mapRow(ResultSet,int)"]
+- id: h027
+  type: exact_name
+  repo: petclinic-rest
+  question: Find the Roles component class.
+  expect_any: ["java:org.springframework.samples.petclinic.security.Roles"]
+- id: h028
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate the GET /v2/pets operation.
+  expect_any: ["api:GET /v2/pets", "java:org.springframework.samples.petclinic.rest.controller.v2.PetRestControllerV2#listPetsPage(Integer,Integer)"]
+- id: h029
+  type: exact_name
+  repo: petclinic-rest
+  question: Find the petclinic.security.enable property.
+  expect_any: ["config:petclinic-rest:default:petclinic"]
+- id: h030
+  type: exact_name
+  repo: petclinic-rest
+  question: Locate Owner.addPet(Pet).
+  expect_any: ["java:org.springframework.samples.petclinic.model.Owner#addPet(Pet)"]

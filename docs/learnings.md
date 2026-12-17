@@ -178,3 +178,32 @@ Final review caught a cross-file exclusion bug after the first 450-test pass: ge
 - **Collapse split parts inside each candidate list before RRF.** Deduplicating `(repo, path, nkey)` only after RRF allowed multi-part OpenAPI operations to occupy multiple rank slots inside the top-`k` vector and lexical lists. Collapsing with `4x` headroom inside both CTEs keeps RRF rank slots distinct per artifact.
 - **Query Postgres by `(embed_model, content_hash)` before touching object-store cache files.** A single bulk SQL lookup reuses vectors across branches and repositories with zero per-chunk filesystem/S3 reads on warm runs, while preserving filesystem stage cache fallback for interrupted ingests.
 - **Reset the WSL loopback bridge cleanly after process interruptions.** After a harness restart left a half-closed bridge listener, socket probes briefly succeeded and then dropped mid-suite; terminating stale bridge processes and verifying an actual `psycopg` connection before pytest eliminated setup errors.
+
+## Parser plan milestone 1: graph refresh during sync (December 16)
+
+- **Links belong to the file that owns them, but depend on other files.** Edges are replaced by owner path, so an unchanged caller or guide kept stale links when only the target file changed. Selecting extra owners by a key fingerprint (Java/config `(source_type, artifact_kind, nkey)`) and an exact mention check keeps body-only edits free while making add, delete and overload cycles match a clean ingest.
+- **Prove equivalence on a real repository, offline.** Removing the most-called Java file in pinned Petclinic would have left 201 stale edges; with 17 refreshed callers the incremental edge set equalled a full re-derivation, at 0.55 s of helper time.
+- **Ask small models for edited blocks, not diffs.** `qwen2.5-coder:14b` invented unified-diff context and modules, but reproduced a supplied excerpt with exactly the requested edits. A concrete rejection note (`yield` returned a generator; tests failed) fixed the helper on the next try.
+- **Unique test basenames.** Without package `__init__` files, two test modules named `test_graph_refresh.py` in `unit/` and `integration/` break collection for the whole suite.
+
+## Parser plan milestone 2: nested Java blocks (December 17)
+
+- **Fall back only where the old path fails.** Wrapping just the existing `partition()` call keeps every previously supported method byte-identical: 218 real Petclinic files produced the same ids, lines and hashes, and the golden changed only its version field. Version bumps then cost a re-ingest with zero new embeddings.
+- **Choose split points, let gaps travel.** The shared splitter glues any text between children to the next child, so making only statements into children keeps `if (...) {`, `} else {` and loop headers attached to real code without special cases.
+- **A contract that is almost code gets code back.** With exact names, per-node rules and the shared splitter's semantics quoted, `qwen2.5-coder:14b` produced an accepted helper on the first attempt in 33 s. The test task still came back with a corrupted regular expression — the third time this model has damaged a regex — so check every regex in a worker proposal by eye.
+- **Run a parallel prep agent for the contract, not the code.** A read-only subagent reproduced the defect, verified grammar node types and simulated the design before any worker ran, which is why every expected number in the tests task was achievable.
+
+## Parser plan milestone 3: held-out benchmark (December 17)
+
+- **Make every negative test fail for one reason.** The first worker draft passed an empty held-out list to almost every invalid case. Those tests would have passed against any validator that rejects empty input. Building each invalid case by changing one field of a valid row, with both lists nonempty, fixed it.
+- **Try the larger local model before patching by hand.** `qwen2.5-coder:14b` failed review twice on both tasks even with a case-by-case contract. `qwen3.6:27b-coding` passed each on its first attempt with the same contract, at roughly three to five times the latency (168–205 s against 33–101 s).
+- **Review labels without search results.** A read-only reviewer with only the source and the index key list found five real problems: two questions that a class outline answers equally well, one question that collided with another question's target, and inconsistent API-versus-controller targets. None of these needed a ranking to find.
+- **YAML errors quote the file.** A sanitized CLI must not print `yaml.YAMLError` text, because it includes the offending line.
+- **Hash the bytes Git will store.** The held-out file was first written with CRLF on Windows; `.gitattributes` stores LF, so the first recorded hash would not have matched any checkout. Normalize, rerun the checks, then hash the staged blob (`git show :eval/heldout.yaml | sha256sum`).
+
+## Parser plan milestone 4: fusing parts of one artifact (December 17)
+
+- **Deduplicating per channel is not enough.** Each list already kept one part per artifact, but RRF still grouped by chunk ID, so two different winning parts competed as two results. Grouping on the same key the lists deduplicate on makes each channel count once per artifact.
+- **The defect was real but rare in this benchmark.** It changed nothing on the development set and one question in each direction on the held-out set. The default symbol-gated mode was unaffected, because its keyword channel rarely fires on plain-language questions.
+- **Save the original next to the candidate and swap one file between runs.** Copies of `hybrid.py` with their hashes logged before each `kb eval` made the original-versus-candidate held-out runs a single scripted sequence, with nothing left to chance.
+- **`wsl -- bash -lc '…'` expands `$?` and `$1` in an outer shell first.** An `echo exit=$?` reported 0 for a run that exited 1, and loop arguments arrived empty. Put anything with shell variables into a script file and run that.

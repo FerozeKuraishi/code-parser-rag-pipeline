@@ -84,14 +84,16 @@ def _search_candidates(
                 + """
                 ORDER BY e.embedding <=> %(vector)s::halfvec(1024) LIMIT %(kv_raw)s
             ), vector_dedup AS (
-                SELECT DISTINCT ON (s.repo,s.path,s.nkey) vr.source_id,vr.origin_id,vr.distance
+                SELECT DISTINCT ON (s.repo,s.path,s.nkey)
+                    vr.source_id,vr.origin_id,vr.distance,s.repo,s.path,s.nkey
                 FROM vector_raw vr JOIN kb_chunk s ON s.chunk_id=vr.source_id
                 ORDER BY s.repo,s.path,s.nkey,vr.distance,vr.origin_id
             ), vector_top AS (
-                SELECT source_id,origin_id,distance FROM vector_dedup
+                SELECT source_id,origin_id,repo,path,nkey,distance FROM vector_dedup
                 ORDER BY distance,source_id LIMIT %(kv)s
             ), v AS (
-                SELECT source_id,origin_id,row_number() OVER (ORDER BY distance,source_id) AS r
+                SELECT source_id,origin_id,repo,path,nkey,
+                    row_number() OVER (ORDER BY distance,source_id) AS r,0 AS channel
                 FROM vector_top
             ), lexical AS (
                 SELECT c.chunk_id,
@@ -130,20 +132,23 @@ def _search_candidates(
                 ORDER BY symbol_rank DESC,text_rank DESC,origin_id LIMIT %(kk_raw)s
             ), keyword_dedup AS (
                 SELECT DISTINCT ON (s.repo,s.path,s.nkey)
-                    gr.source_id,gr.origin_id,gr.symbol_rank,gr.text_rank
+                    gr.source_id,gr.origin_id,gr.symbol_rank,gr.text_rank,s.repo,s.path,s.nkey
                 FROM gated_raw gr JOIN kb_chunk s ON s.chunk_id=gr.source_id
                 ORDER BY s.repo,s.path,s.nkey,gr.symbol_rank DESC,gr.text_rank DESC,gr.origin_id
             ), keyword_top AS (
-                SELECT source_id,origin_id,symbol_rank,text_rank FROM keyword_dedup
+                SELECT source_id,origin_id,repo,path,nkey,symbol_rank,text_rank
+                FROM keyword_dedup
                 ORDER BY symbol_rank DESC,text_rank DESC,source_id LIMIT %(kk)s
             ), k AS (
-                SELECT source_id,origin_id,row_number() OVER (
-                    ORDER BY symbol_rank DESC,text_rank DESC,source_id) AS r
+                SELECT source_id,origin_id,repo,path,nkey,row_number() OVER (
+                    ORDER BY symbol_rank DESC,text_rank DESC,source_id) AS r,1 AS channel
                 FROM keyword_top
             ), fused AS (
-                SELECT source_id,sum(1.0/(%(rrf)s+r)) AS score,min(origin_id) AS origin_id
+                SELECT (array_agg(source_id ORDER BY r,channel,source_id))[1] AS source_id,
+                    sum(1.0/(%(rrf)s+r)) AS score,
+                    (array_agg(origin_id ORDER BY r,channel,source_id))[1] AS origin_id
                 FROM (SELECT * FROM v UNION ALL SELECT * FROM k) lists
-                GROUP BY source_id
+                GROUP BY repo,path,nkey
             )
             SELECT c.nkey,c.repo,c.commit_sha,c.path,c.start_line,c.end_line,
                 c.content,c.layer,f.score,s.content,s.generator_model,s.prompt_version,c.chunk_id

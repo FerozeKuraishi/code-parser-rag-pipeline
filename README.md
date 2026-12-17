@@ -152,7 +152,7 @@ Recall@10 measures whether an expected answer appears in the first ten results. 
 
 | Start here | What you will find |
 | :--- | :--- |
-| [Architecture wiki](docs/architecture-wiki.md) | High-level system context, local vs. AWS cloud topologies, and deep-dive subsystem, schema, RRF, and state-machine diagrams |
+| [Architecture wiki](docs/architecture-wiki.md) | How a commit becomes an index, what each parser links, storage and access control, search results, and what is not done yet |
 | [Usage and operations](docs/usage.md) | Full setup, WSL networking, indexing, sync, evaluation, Docker, and agent commands |
 | [Visual guide](docs/visual-guide.md) | Context anatomy, retrieval sequence, dependency paths, review lifecycle, and incremental sync |
 | [Runbook](docs/runbook.md) | Resume the existing workstation setup and diagnose services |
