@@ -2,7 +2,7 @@
 
 **Start with graph consistency.** An incremental update should give the same answer to “what depends on this method?” as a clean ingest of the same Git commit. The next priority is keeping large Java methods searchable. Then freeze an independent benchmark before changing search ranking.
 
-This is a proposed sequence for the working tree after [revision R3](build-status.md#revision-r3-commit-pinning-retrievalgraphscan-hardening-and-cloud-ready-boundaries-november-27-2026). R3's next planned task was a held-out evaluation. Two reproducible parser issues move ahead of it here. Each row is a separate milestone. All four milestones are complete (see [milestone 1](build-status.md#parser-plan-milestone-1-graph-refresh-during-sync-december-16-2026), [milestone 2](build-status.md#parser-plan-milestone-2-oversized-nested-java-blocks-december-17-2026) , [milestone 3](build-status.md#parser-plan-milestone-3-independent-held-out-benchmark-december-17-2026) and [milestone 4](build-status.md#parser-plan-milestone-4-merge-scores-across-parts-of-one-artifact-december-17-2026)). The original M2 strict gate remains open.
+This is a proposed sequence for the working tree after [revision R3](build-status.md#revision-r3-commit-pinning-retrievalgraphscan-hardening-and-cloud-ready-boundaries-november-27-2026). R3's next planned task was a held-out evaluation. Two reproducible parser issues move ahead of it here. Each row is a separate milestone. Milestones 1–4 are complete (see [milestone 1](build-status.md#parser-plan-milestone-1-graph-refresh-during-sync-december-16-2026), [milestone 2](build-status.md#parser-plan-milestone-2-oversized-nested-java-blocks-december-17-2026) , [milestone 3](build-status.md#parser-plan-milestone-3-independent-held-out-benchmark-december-17-2026) and [milestone 4](build-status.md#parser-plan-milestone-4-merge-scores-across-parts-of-one-artifact-december-17-2026)). The original M2 strict gate remains open, so [milestone 5](#5-test-one-predeclared-keyword-weight) tests the plan's first item of later work.
 
 | Order | Improvement | Local tasks in order | Evidence needed to finish |
 | --- | --- | --- | --- |
@@ -10,6 +10,7 @@ This is a proposed sequence for the working tree after [revision R3](build-statu
 | 2 · M1 Java | Split oversized nested blocks at statement boundaries | `java-tests` → `java-spans` → `java-wire` | All original body bytes accounted for, valid citations and no part over budget. |
 | 3 · M2 evaluation | Freeze new questions with independently verified targets | `holdout-tests` → `holdout-check` → independent labeling | New labels and lock hashed before ranking experiments. Original 30 questions preserved. |
 | 4 · M2 search | Combine matches on different parts of the same artifact | `fusion-tests` → `fusion-sql` | One result, combined score, correct citation and measured effects on both question sets. |
+| 5 · M2 search | Test one predeclared keyword weight in an opt-in variant | `weight-tests` → `weight-sql` → `weight-variant` → fresh labeling | Weight and decision rule committed before any weighted score; fresh sample frozen and scored once. |
 
 ## Start a local task
 
@@ -120,6 +121,36 @@ Run each command separately. Save report IDs even if the strict gate returns exi
 
 **Decision.** Keep the fix only if the functional checks pass and the candidate preserves or improves Recall@10 and mean reciprocal rank on both sets versus the original hybrid variant. Otherwise keep the existing SQL and document the losses. The original M2 gate still requires unconditional `ast-hybrid` Recall@10 to **exceed both** `ast-vector` and `baseline-fixed` on the development set. Report the independent result separately. A tie or a symbol-gated win leaves M2 open.
 
+## 5. Test one predeclared keyword weight
+
+**Why.** Unconditional hybrid search (`ast-hybrid`) still loses to vector search on Recall@10 (development 0.900 vs 1.000; held-out 0.900 vs 1.000). Both channels currently count equally in reciprocal rank fusion. This milestone tests exactly one smaller weight for the keyword channel, chosen here before any weighted run, on a question set nobody has scored yet. It does not change any default.
+
+**The weight, fixed in advance.** A hybrid score becomes `1/(rrf_k + r_vector) + w/(rrf_k + r_keyword)`, with **w = 0.5**. No other value will be tried in this milestone. Reasoning, without data: with `rrf_k = 60`, a keyword-only rank-1 hit then scores 0.5/61, about 1/122. That is below every vector-only hit in the 50-item vector list (the 50th scores 1/110). So keywords can only promote artifacts that vector search also found, never push in ones it did not. Values above about 0.87 would let a keyword-only hit outrank the vector top 10 again.
+
+- **`weight-tests`** writes failing tests first: `tests/integration/test_keyword_weight.py` on the `fusion_db` fixture, plus config validation cases. With `keyword_weight = 0.5`, a hit ranked first by both channels scores `1.5/(rrf_k + 1)`, a keyword-only rank-1 hit scores `0.5/(rrf_k + 1)` and ranks below a vector-only rank-1 hit, and keyword-only mode (`mode="keyword"`) still scores `1/(rrf_k + r)`. The default (1.0) still gives `2/(rrf_k + 1)`. The config rejects 0, negative values and values above 1.
+- **`weight-sql`** adds `search.keyword_weight` (default **1.0**, so behaviour is unchanged) to `src/kb/config.py` and applies it only to the keyword channel's term in the `fused` CTE of `src/kb/retrieve/hybrid.py`, only in hybrid mode. The weight is a bound parameter. Ranks, the displayed-part choice, filters, access checks and every other default stay as they are.
+- **`weight-variant`** adds the opt-in variant `ast-hybrid-weighted` to `src/kb/evaluation/run.py`: `keyword_gate = "always"` and `keyword_weight = 0.5`, everything else as `ast-hybrid`. Every other variant pins `keyword_weight` to 1.0, so a weight set in the configuration cannot change what the existing variants measure. It runs only with `--variant ast-hybrid-weighted`. `BASE_VARIANTS` and the `--check` gate are unchanged. The report records the weight through the existing `search` metadata.
+
+**Fresh sample.** 30 new questions in `eval/fresh/questions.yaml`, with their own lock `eval/fresh/corpus-lock.yaml`, so the frozen development and held-out files and their hashes stay untouched. Make-up: 15 `find_code` and 15 `exact_name`; 20 on `petclinic-rest` at `a4cb2c8`, 5 on `petclinic-angular` and 5 on `terraform-aws-vpc`, each at its indexed commit. No target may repeat a development or held-out target, and no question may paraphrase one. Authoring and review follow milestone 3, with one change for independence: the orchestrator has now seen per-question results for the existing sets, so a separate subagent writes the questions from the pinned source and key list alone, and a second subagent reviews them. Neither gets search, database, model or report access. Both are cloud subagents (labeling, not implementation); this is recorded, not silent. Before scoring, `validate_split(golden + heldout, fresh, merged locks)` must pass, `load_questions` must see every target under `public`, and the file hashes are recorded.
+
+**Measurement.** Same pinned index, embedding model, groups and cutoff for every run.
+
+```bash
+bash scripts/kb-wsl.sh kb eval --golden eval/golden.yaml --variant ast-hybrid-weighted --json
+bash scripts/kb-wsl.sh kb eval --golden eval/heldout.yaml --variant ast-hybrid-weighted --json
+bash scripts/kb-wsl.sh kb eval --golden eval/fresh/questions.yaml --json
+bash scripts/kb-wsl.sh kb eval --golden eval/fresh/questions.yaml --variant ast-hybrid-weighted --json
+```
+
+The development run is development evidence only. The held-out and fresh runs happen once each, after the code is accepted; a failed preflight may be fixed and rerun, a quality result may not. Compare each weighted report with `ast-hybrid` on the same set with `kb eval-compare`.
+
+**Decision, fixed in advance.** The fresh sample decides; held-out results are reported beside it.
+
+- **Strict gate met** if `ast-hybrid-weighted` Recall@10 on the fresh sample is greater than both `ast-vector` and `baseline-fixed`. A tie does not pass.
+- **Worth keeping as an opt-in variant** if, on the fresh sample, its Recall@10 and MRR are both at least those of `ast-hybrid`. Otherwise remove the variant and the setting, and record the result.
+- **Changing a default** is out of scope. If the strict gate is met and the weighted variant also matches or beats `ast-hybrid-symbols` (the current hybrid default) on fresh Recall@10 and MRR, record that as a recommendation for the user to decide.
+- If `ast-vector` finds all 30 fresh targets, the sample cannot show a recall gain; record the gate as still open, not as failed by the weight.
+
 ## Finish each milestone
 
 ```bash
@@ -131,4 +162,4 @@ git diff --check
 
 Record the commands, local model, reviewed and rejected proposals, before/after evidence, unresolved limits and next milestone in [build status](build-status.md). Keep earlier user edits intact. If a check fails, isolate or withdraw only this milestone's changes and rerun the failed check. Parser or graph changes invalidate publication policy. After acceptance, refresh affected public repositories with `kb sync --repo NAME --json` from the WSL wrapper and confirm a second sync reports zero files parsed and zero new vectors. A failed publication must leave the previous index readable.
 
-**Later work.** If the strict gate stays open, test one predeclared lexical weight in an opt-in evaluation variant with a fresh independent sample. Defer intent routing until that effect is measured. For language coverage, count skipped, fallback and matched-but-empty files first. Use those counts to choose between JavaScript import links, Kotlin calls and SQLite virtual tables. Give each extension its own fixture, negative cases and precision review.
+**Later work.** The predeclared keyword weight is [milestone 5](#5-test-one-predeclared-keyword-weight). Defer intent routing until that effect is measured. For language coverage, count skipped, fallback and matched-but-empty files first. Use those counts to choose between JavaScript import links, Kotlin calls and SQLite virtual tables. Give each extension its own fixture, negative cases and precision review.
