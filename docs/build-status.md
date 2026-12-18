@@ -1138,5 +1138,6 @@ Tasks and proposals are under ignored `.build/parser-plan/` (`weight-*-<id>/` an
 
 - The fresh sample has now been scored once and is no longer fresh for a later ranking change.
 - Vector search reached the recall ceiling on every set so far, so these samples cannot show a hybrid recall gain. A harder or larger sample, written the same way, would be needed to test the strict gate meaningfully.
-- No parser or publication policy changed, so no re-sync is needed. The new setting is not in the Docker image until it is rebuilt; at the default weight its behaviour is identical.
+- No parser or publication policy changed, so no re-sync is needed. At the default weight the new setting behaves identically.
+- Deployed December 17, 2026: PR #2 merged into `main` as `043daae`. `docker compose --profile app up -d --build --wait` built image `sha256:3a5594c1…6704`, ran `kb-migrate` (exit 0) and restarted `kb-watch` (0 restarts since). Inside the container `Search().keyword_weight` is 1.0, `ast-hybrid-weighted` is listed in `VARIANTS` and `WEIGHTED_KEYWORD` is 0.5; `kb doctor --json` reports **10/10**; `kb search 'update a visit' --mode hybrid` returns `api:PUT /visits/{visitId}` at rank 1 with the same score (0.0164) as before the rebuild.
 - **Next:** the plan's remaining later work, intent routing (deferred until this effect was measured) and language coverage counts. Each needs the user's go-ahead.
